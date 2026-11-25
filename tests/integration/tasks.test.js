@@ -71,6 +71,31 @@ describe.each(STORES)('%s', (store) => {
       }
     });
 
+    // S1 крок 1: схему перевіряє Ajv до сервісу. Мутанти domain/schemas.js (createTaskBody) виживали,
+    // бо домен дублює частину правил; ці тіла домен не ловить (500) або пропускає (201).
+    test.each([
+      ['без title', { dueAt: FUTURE, courseId: 1 }],
+      ['title — об’єкт', { ...valid, title: {} }],
+      ['dueAt без часу', { ...valid, dueAt: '2099-12-01' }],
+    ])('S1: JSON Schema — %s → 400 VALIDATION_ERROR, нічого не записано', async (_, body) => {
+      ctx = setup({ store });
+      const res = await create(body);
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error.code).toBe('VALIDATION_ERROR');
+      expect(ctx.repos.tasks.list()).toEqual([]);
+    });
+
+    // Мутанти createTaskHeaders виживали: довжину ключа ніхто не перевіряв.
+    test('Idempotency-Key: 64 символи → 201, 65 → 400 VALIDATION_ERROR', async () => {
+      ctx = setup({ store });
+      const ok = await create(valid, { 'idempotency-key': 'k'.repeat(64) });
+      expect(ok.statusCode).toBe(201);
+      const long = await create(valid, { 'idempotency-key': 'k'.repeat(65) });
+      expect(long.statusCode).toBe(400);
+      expect(long.json().error.code).toBe('VALIDATION_ERROR');
+      expect(ctx.repos.tasks.list()).toHaveLength(1);
+    });
+
     test('невалідний JSON → 400 VALIDATION_ERROR', async () => {
       ctx = setup({ store });
       const res = await ctx.app.inject({
@@ -167,6 +192,19 @@ describe.each(STORES)('%s', (store) => {
         status: from,
         updatedAt: original.updatedAt,
       });
+      expect(ctx.repos.history.listByTaskId(1)).toEqual([]);
+    });
+
+    // AC-10 перевіряв лише 400: без схеми changeStatusBody невідомий статус давав INVALID_TRANSITION
+    // від State, а не VALIDATION_ERROR від схеми (S1 крок 1) — мутанти domain/schemas.js:30–34 виживали.
+    test.each([
+      ['невідомий status', { status: 'archived' }],
+      ['без status', {}],
+    ])('AC-10: %s → 400 VALIDATION_ERROR від схеми, без змін', async (_, body) => {
+      ctx = setup({ store, tasks: [task()] });
+      const res = await ctx.call('PATCH', '/tasks/1/status', body);
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error.code).toBe('VALIDATION_ERROR');
       expect(ctx.repos.history.listByTaskId(1)).toEqual([]);
     });
 

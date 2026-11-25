@@ -2,11 +2,11 @@ import { afterEach, expect, test } from 'bun:test';
 import { rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { openDb } from '../server/db/index.js';
-import { buildApp } from '../server/main.js';
-import { isSourceFailure } from '../server/repositories/sqlite/index.js';
-import { requestHash } from '../server/services/commands/create-task.js';
-import { FUTURE, NOW, setup, task } from './helpers.js';
+import { openDb } from '../../server/db/index.js';
+import { buildApp } from '../../server/main.js';
+import { isSourceFailure } from '../../server/repositories/sqlite/index.js';
+import { requestHash } from '../../server/services/commands/create-task.js';
+import { FUTURE, NOW, setup, task } from '../helpers.js';
 
 let ctx;
 let cleanup = () => {};

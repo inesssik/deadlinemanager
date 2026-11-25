@@ -1,6 +1,6 @@
 import { test, expect } from 'bun:test';
-import { openDb } from '../server/db/index.js';
-import { buildApp, gitSha } from '../server/main.js';
+import { openDb } from '../../server/db/index.js';
+import { buildApp, gitSha } from '../../server/main.js';
 
 test('AC-16: GET /version → 200 { version } із sha, переданим у buildApp', async () => {
   const app = buildApp({ db: openDb(':memory:'), version: 'abc1234', logger: false });

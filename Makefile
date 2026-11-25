@@ -2,9 +2,9 @@
 SHELL := sh
 BASE ?=
 # Поточне завдання курсу: C5 вимагає тести лише для AC із колонкою «Завдання» ≤ TASK (spec §6).
-TASK ?= 2
+TASK ?= 3
 
-.PHONY: run fmt fmt-check lint boundaries test ac ac-check coverage smoke build audit \
+.PHONY: run fmt fmt-check lint boundaries test ac ac-check coverage smoke mutation build audit \
 	spec-check log-check check prepush ci
 
 run:
@@ -22,7 +22,7 @@ lint: # C2
 boundaries: # C3, AC-15
 	bunx depcruise server tests --config .dependency-cruiser.cjs
 
-test: # C4
+test: # C4, AC-26: unit + integration + e2e (spec §7)
 	bun test
 
 ac: # make ac ID=AC-N
@@ -40,7 +40,11 @@ coverage: # C6, поріг у bunfig.toml
 	bun test --coverage
 
 smoke: # C7
-	bun test tests/smoke.test.js
+	bun test tests/integration/smoke.test.js
+
+mutation: # AC-27, spec §7; звіт — reports/mutation/
+	bunx stryker run
+	bun scripts/mutation-check.js
 
 build: # C8
 	bun install --frozen-lockfile

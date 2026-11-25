@@ -1,13 +1,13 @@
 import { expect, test } from 'bun:test';
-import { als } from '../server/context.js';
-import { SourceUnavailableError } from '../server/domain/errors.js';
-import { createMemoryRepos } from '../server/repositories/memory/index.js';
-import { CreateTaskCommand } from '../server/services/commands/create-task.js';
-import { EventBus } from '../server/services/events.js';
-import { registerHistoryRecorder } from '../server/services/history-recorder.js';
-import { defaultStrategies } from '../server/services/strategies/index.js';
-import { TaskService } from '../server/services/task-service.js';
-import { FUTURE, NOW, task } from './helpers.js';
+import { als } from '../../server/context.js';
+import { SourceUnavailableError } from '../../server/domain/errors.js';
+import { createMemoryRepos } from '../../server/repositories/memory/index.js';
+import { CreateTaskCommand } from '../../server/services/commands/create-task.js';
+import { EventBus } from '../../server/services/events.js';
+import { registerHistoryRecorder } from '../../server/services/history-recorder.js';
+import { defaultStrategies } from '../../server/services/strategies/index.js';
+import { TaskService } from '../../server/services/task-service.js';
+import { FUTURE, NOW, task } from '../helpers.js';
 
 const service = (strategies = defaultStrategies(), tasks = []) => {
   const events = new EventBus();

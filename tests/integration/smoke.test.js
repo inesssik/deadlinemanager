@@ -1,6 +1,6 @@
 import { test, expect } from 'bun:test';
-import { openDb } from '../server/db/index.js';
-import { buildApp } from '../server/main.js';
+import { openDb } from '../../server/db/index.js';
+import { buildApp } from '../../server/main.js';
 
 test('smoke: сервер на порожній БД, GET /health → 200', async () => {
   const app = buildApp({ db: openDb(':memory:'), logger: false });

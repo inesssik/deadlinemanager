@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { openDb } from '../server/db/index.js';
 import { buildApp } from '../server/main.js';
 import { createMemoryRepos } from '../server/repositories/memory/index.js';
@@ -21,8 +24,11 @@ function seedSqlite(db, tasks) {
 export function setup({ store = 'memory', tasks = [], now = NOW, ...opts } = {}) {
   let db;
   let repos;
+  let dir;
   if (store === 'sqlite') {
-    db = openDb(':memory:');
+    // Інтеграційний рівень (spec §7): файлова SQLite у тимчасовому каталозі.
+    dir = mkdtempSync(join(tmpdir(), 'deadlinehub-it-'));
+    db = openDb(join(dir, 'test.db'));
     seedSqlite(db, tasks);
     repos = createSqliteRepos(db);
   } else {
@@ -32,6 +38,12 @@ export function setup({ store = 'memory', tasks = [], now = NOW, ...opts } = {})
   const clock = { now };
   const logger = { level: 'debug', stream: { write: (line) => logs.push(JSON.parse(line)) } };
   const app = buildApp({ repos, db, now: () => clock.now, logger, ...opts });
+  if (dir) {
+    app.addHook('onClose', async () => {
+      db.close();
+      rmSync(dir, { recursive: true, force: true });
+    });
+  }
   const call = (method, url, payload, headers) => app.inject({ method, url, payload, headers });
   return { app, db, repos, logs, clock, call };
 }

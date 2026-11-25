@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { FUTURE, NOW, setup, STORES, task } from './helpers.js';
+import { FUTURE, NOW, setup, STORES, task } from '../helpers.js';
 
 let ctx;
 afterEach(() => ctx?.app.close());

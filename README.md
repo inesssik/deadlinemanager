@@ -73,7 +73,7 @@ server/db/            підключення, schema.sql, seed
 server/main.js        composition root
 standards/adr/        архітектурні рішення
 standards/            spec.md, definition-of-done.md, checklist.md
-tests/                unit- і API-тести
+tests/                unit/, integration/, e2e/ (spec §7)
 .githooks/            pre-commit, pre-push
 ```
 

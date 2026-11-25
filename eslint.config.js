@@ -1,7 +1,7 @@
 import js from '@eslint/js';
 
 export default [
-  { ignores: ['node_modules/', 'coverage/', 'data/'] },
+  { ignores: ['node_modules/', 'coverage/', 'data/', 'reports/', '.stryker-tmp/'] },
   js.configs.recommended,
   {
     languageOptions: {
@@ -14,6 +14,7 @@ export default [
         URL: 'readonly',
         structuredClone: 'readonly',
         performance: 'readonly',
+        fetch: 'readonly',
       },
     },
   },

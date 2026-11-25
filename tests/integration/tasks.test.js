@@ -37,6 +37,17 @@ describe.each(STORES)('%s', (store) => {
       },
     );
 
+    // Межі включні: мутант `> TITLE_MAX` → `>= TITLE_MAX` (domain/task.js) виживав.
+    test.each(['abc', '  abc  ', 'x'.repeat(120), ` ${'x'.repeat(120)} `])(
+      'AC-2: title %p (межа 3..120 після trim) → 201',
+      async (title) => {
+        ctx = setup({ store });
+        const res = await create({ ...valid, title });
+        expect(res.statusCode).toBe(201);
+        expect(res.json().title).toBe(title.trim());
+      },
+    );
+
     test.each([undefined, 'не дата', '2026-11-20T11:59:59.000Z', NOW.toISOString()])(
       'AC-3: dueAt %p → 400 VALIDATION_ERROR',
       async (dueAt) => {
@@ -103,6 +114,20 @@ describe.each(STORES)('%s', (store) => {
       const list = (await ctx.call('GET', '/tasks')).json();
       expect(list.map((t) => t.id)).toEqual([4, 3, 2, 1]);
       expect(list.map((t) => t.overdue)).toEqual([false, true, false, false]);
+    });
+
+    // Межа строга: мутант `dueAt < now` → `dueAt <= now` (domain/task.js) виживав.
+    test('AC-7: dueAt = now → overdue = false; на 1 мс раніше → true', async () => {
+      const before = new Date(NOW.getTime() - 1).toISOString();
+      ctx = setup({
+        store,
+        tasks: [task({ id: 1, dueAt: NOW.toISOString() }), task({ id: 2, dueAt: before })],
+      });
+      const list = (await ctx.call('GET', '/tasks')).json();
+      expect(list.map((t) => [t.id, t.overdue])).toEqual([
+        [2, true],
+        [1, false],
+      ]);
     });
 
     test('AC-8: overdue=true повертає лише прострочені', async () => {

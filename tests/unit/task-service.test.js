@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { als } from '../../server/context.js';
-import { SourceUnavailableError } from '../../server/domain/errors.js';
+import { IdempotencyRaceError, SourceUnavailableError } from '../../server/domain/errors.js';
 import { createMemoryRepos } from '../../server/repositories/memory/index.js';
 import { CreateTaskCommand } from '../../server/services/commands/create-task.js';
 import { EventBus } from '../../server/services/events.js';
@@ -52,4 +52,27 @@ test('SourceUnavailableError має код SOURCE_UNAVAILABLE і зберіга�
   const err = new SourceUnavailableError(cause);
   expect(err.code).toBe('SOURCE_UNAVAILABLE');
   expect(err.cause).toBe(cause);
+});
+
+// Команда-заглушка: рахує виклики й кидає задану помилку.
+const failing = (makeError) => ({
+  calls: 0,
+  execute() {
+    this.calls++;
+    throw makeError();
+  },
+});
+
+// Мутанти task-service.js:27 (`||` → `&&`, умова → false) виживали: AC-21 «зелений», бо повтор теж падає.
+test('AC-21: збій джерела сервер не повторює — команда виконується рівно один раз', () => {
+  const cmd = failing(() => new SourceUnavailableError(new Error('SQLITE_BUSY')));
+  expect(() => service().run(cmd)).toThrow(SourceUnavailableError);
+  expect(cmd.calls).toBe(1);
+});
+
+// Мутанти task-service.js:27 (`attempt > 1` → false) і :29 (`attempt + 1` → `- 1`) — нескінченні повтори.
+test('гонка Idempotency-Key повторюється рівно один раз, повторна гонка прокидається', () => {
+  const cmd = failing(() => new IdempotencyRaceError());
+  expect(() => service().run(cmd)).toThrow(IdempotencyRaceError);
+  expect(cmd.calls).toBe(2);
 });

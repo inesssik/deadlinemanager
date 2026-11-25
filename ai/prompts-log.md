@@ -458,3 +458,31 @@ package.json
 - Тести: API-набір (AC-1…AC-20) проходить на обох сховищах; `tests/db.test.js` — AC-21 (закрите підключення, `SQLITE_BUSY` через друге підключення з `BEGIN IMMEDIATE`, `DROP TABLE` → `500`), AC-22 (один SQL-запит на 5 задач), гонка ключа.
 - `TASK ?= 2` у `Makefile`; `make ci` зелений (84 тести).
 - Під час перевірки виявлено: форму помилок `bun:sqlite` (`SQLiteError.code`, `RangeError` для закритої БД) з'ясовано пробним скриптом перед реалізацією.
+
+# Сесія 9 — завдання 3: тестування
+
+## 2026-11-25 — рівні тестів, E2E, мутаційне тестування за spec
+
+**Промпт (дослівно):**
+
+```text
+Зроби за spec.md весь diff який там є, не забудь логувати в промптс лог
+```
+
+(diff spec — вимоги, написані користувачем: Docker поза межами, `tests/{unit,integration,e2e}`, AC-24…AC-29, §7 «Тестування».)
+
+**Результат:**
+
+- `e1ede30` — spec користувача закомічено як є; Prettier лише вирівняв таблиці (C1).
+- `23d1d9a` — базовий коміт:
+  - тести рознесено на `tests/unit` (domain, services на `memory/`, AC-24 — повна матриця `stateOf × canTransitionTo`), `tests/integration` (`buildApp` + файлова SQLite у тимчасовому каталозі, видаляється в `onClose`) і `tests/e2e` (AC-25: `bun server/main.js` окремим процесом, вільний порт, тимчасова `DB_PATH`, після тесту процес зупинено, каталог видалено);
+  - `make mutation`: StrykerJS (`stryker.config.json`), `mutate` — `server/domain` + `server/services`, `break` 80 %; `scripts/mutation-check.js` перевіряє 100 % для `domain/states.js`; звіт — `reports/mutation/` (у `.gitignore`, `.prettierignore`, ESLint і depcruise exclude);
+  - `TASK = 3`, smoke перенесено в `tests/integration`.
+- Підсилення тестів (AC-29, «до» — `23d1d9a`, мутант виживає; «після» — коміт, мутант убитий):
+  - `be1249a` — межі `title` 3..120 і `overdue` при `dueAt = now` (`domain/task.js:24`, `:52`);
+  - `92ea406` — сервер не повторює збій джерела, гонка ключа — рівно один повтор (`services/task-service.js:27`, `:29`); старий AC-21 був зеленим, бо повтор `SQLITE_BUSY` теж падав;
+  - `c4c2823` — JSON Schema перевіряється до сервісу (`domain/schemas.js`): POST без `title` давав `500`, `dueAt` без часу приймався, `Idempotency-Key` на 65 символів приймався, у PATCH невідомий статус давав `INVALID_TRANSITION` замість `VALIDATION_ERROR` (AC-10 перевіряв лише `400`).
+- Mutation score: 84.01 % (43 вижилих) → 90.71 % (25 вижилих). Класифікацію вижилих (AC-28) і `DEFENSE-task3.md` пише користувач; AI запропонував варіанти класифікації у відповіді.
+- Знахідки AI:
+  - пакета `@stryker-mutator/command-runner`, названого в spec §7, у npm немає (404): command runner вбудований у `@stryker-mutator/core` (`testRunner: "command"`). Використано його; формулювання spec має виправити користувач;
+  - з 11 паралельними процесами (типова `concurrency`) 219 мутантів хибно отримали `Timeout` і score показував 97.77 %. Після `concurrency: 4`, `timeoutMS: 20000` — реальні 84.01 %. Таймаут Stryker зараховує як «виявлений», тому завищений score перевірки не провалював.

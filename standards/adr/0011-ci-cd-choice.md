@@ -17,7 +17,6 @@
 ## Considered Options
 
 - GitHub Actions + GitHub Container Registry (GHCR)
-- GitHub Actions + Docker Hub
 
 ### GitHub Actions + GHCR
 
@@ -25,15 +24,9 @@
 - Добре, бо образ прив'язано до репозиторію (`org.opencontainers.image.source`), видно поруч із кодом.
 - Погано, бо пакет після першого push приватний: видимість треба змінити вручну один раз (або логін на VM).
 
-### GitHub Actions + Docker Hub
-
-- Добре, бо найпоширеніший публічний реєстр, pull без авторизації.
-- Погано, бо push потребує токена Docker Hub у секретах репозиторію — порушує AC-38.
-- Погано, бо ліміти анонімного pull для VM.
-
 ## Decision Outcome
 
-Обраний варіант: «GitHub Actions + GHCR», бо лише він виконує AC-38 без додаткових секретів.
+Обраний варіант: «GitHub Actions + GHCR», бо GHCR приймає образ за `GITHUB_TOKEN` без додаткових секретів (AC-38). Інші CI й реєстри не порівнювали (див. Decision Drivers) — рішення підлягає перегляду.
 
 - `.github/workflows/ci.yml` — job `ci`: `make ci` (C1–C14) на PR і push у `main`; у PR `BASE=origin/<base>` для C10–C12.
 - `.github/workflows/cd.yml` — на push у `main`: `make image GIT_SHA=${{ github.sha }}`, push `:<sha>` і `:staging`. Далі раннер нічого не робить.

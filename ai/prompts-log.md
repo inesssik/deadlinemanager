@@ -541,3 +541,17 @@ package.json
   - Bun без явного `functions` у `coverageThreshold` перевіряє функції з порогом ~0.9 по файлу: непокритий `worker.onerror` валив C6 при 131 зеленому тесті. Поріг не змінювали — обробку помилок воркера зведено в одну функцію;
   - на Windows видалення тимчасової БД одразу після `terminate()` воркера давало `EBUSY`: воркер тепер закриває підключення до повідомлення `done`.
   - C12 спрацював на коміті самого AI: `ci: C1–C14 — …` — `subject-case` вважає заголовок, що починається з великої літери, sentence-case. Повідомлення виправлено до push (`ci: перевірки C1–C14 — …`; наступна спроба впала на `header-max-length` 101 > 100 — скорочено); правило `config-conventional` не змінювали.
+
+## 2026-12-09 — ruleset, зламані PR, мердж
+
+**Промпт (дослівно):**
+
+```text
+респект мені репозиторій віддав, пробуй робити перше, А також зроби сам все інше
+```
+
+**Результат:**
+
+- Репозиторій тепер `inesssik/deadlinemanager`: remote і посилання (образ `ghcr.io/inesssik/deadlinemanager`) оновлено.
+- Default-гілка — `main`; ruleset `main` створено з `.github/rulesets/main.json`. Перевірка AC-31: прямий push у `main` → `push declined due to repository rule violations` («Required status check "ci" is expected»).
+- ADR 0011: прибрано варіант «Docker Hub» — його додав AI, у spec він не розглядався (DoD: лише справді розглянуті варіанти).

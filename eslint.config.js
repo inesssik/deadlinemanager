@@ -16,6 +16,7 @@ export default [
         performance: 'readonly',
         fetch: 'readonly',
         Worker: 'readonly',
+        Buffer: 'readonly',
       },
     },
   },

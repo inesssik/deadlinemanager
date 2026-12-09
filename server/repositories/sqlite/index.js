@@ -133,10 +133,12 @@ export function createSqliteRepos(db) {
     },
   };
 
-  // BEGIN … COMMIT; виняток усередині fn → ROLLBACK і повторний кидок.
+  // BEGIN IMMEDIATE … COMMIT; виняток усередині fn → ROLLBACK і повторний кидок.
+  // IMMEDIATE (AC-39): блокування запису береться на старті й чекає busy_timeout; відкладена
+  // транзакція при «читання → запис» після чужого коміту отримує SQLITE_BUSY без очікування.
   const transaction = (fn) => {
     try {
-      const result = db.transaction(fn)();
+      const result = db.transaction(fn).immediate();
       log.debug({ op: 'transaction', result: 'commit' }, 'sql');
       return result;
     } catch (err) {

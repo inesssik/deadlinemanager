@@ -2,13 +2,19 @@
 SHELL := sh
 BASE ?=
 # Поточне завдання курсу: C5 вимагає тести лише для AC із колонкою «Завдання» ≤ TASK (spec §6).
-TASK ?= 3
+TASK ?= 4
+# C13: тег образу; CD передає GIT_SHA=${{ github.sha }} (spec §8).
+GIT_SHA ?= $(shell git rev-parse HEAD 2>/dev/null || echo unknown)
+IMAGE ?= deadlinehub
 
 .PHONY: run fmt fmt-check lint boundaries test ac ac-check coverage smoke mutation build audit \
 	spec-check log-check check prepush ci
 
 run:
 	bun server/main.js
+
+seed: # AC-36: курси з seed.sql у БД з DB_PATH; старт сервера seed не виконує
+	bun scripts/seed.js
 
 fmt:
 	bunx prettier --write .
@@ -46,9 +52,9 @@ mutation: # AC-27, spec §7; звіт — reports/mutation/
 	bunx stryker run
 	bun scripts/mutation-check.js
 
-build: # C8
+build: # C8: залежності + усі міграції на порожній БД
 	bun install --frozen-lockfile
-	bun -e "const { openDb } = await import('./server/db/index.js'); openDb(':memory:').close()"
+	bun scripts/build-check.js
 
 audit: # C9
 	bun audit --audit-level=high
@@ -56,16 +62,30 @@ audit: # C9
 spec-check: # C10, лише в PR: make spec-check BASE=origin/main
 	@if [ -z "$(BASE)" ]; then echo "C10: BASE не задано, пропуск"; exit 0; fi; \
 	changed=$$(git diff --name-only $(BASE)...HEAD); \
-	if echo "$$changed" | grep -qE '^server/routes/|^server/db/schema\.sql$$'; then \
-	  echo "$$changed" | grep -qx 'standards/spec.md' || { echo "C10: змінено routes/schema.sql без standards/spec.md"; exit 1; }; \
+	if echo "$$changed" | grep -qE '^server/routes/|^server/db/migrations/'; then \
+	  echo "$$changed" | grep -qx 'standards/spec.md' || { echo "C10: змінено routes/migrations без standards/spec.md"; exit 1; }; \
 	fi
 
 log-check: # C11, лише в PR: make log-check BASE=origin/main
 	@if [ -z "$(BASE)" ]; then echo "C11: BASE не задано, пропуск"; exit 0; fi; \
 	git diff --name-only $(BASE)...HEAD | grep -qx 'ai/prompts-log.md' || { echo "C11: ai/prompts-log.md не оновлено"; exit 1; }
 
+commit-check: # C12, AC-32, лише в PR: make commit-check BASE=origin/main
+	@if [ -z "$(BASE)" ]; then echo "C12: BASE не задано, пропуск"; exit 0; fi; \
+	bunx commitlint --from $(BASE) --to HEAD --verbose
+
+image: # C13: make image [IMAGE=…] [GIT_SHA=…]
+	docker build --build-arg GIT_SHA=$(GIT_SHA) -t $(IMAGE):$(GIT_SHA) .
+
+workflow-check: # C14, AC-38: без ssh/scp і без секретів, крім GITHUB_TOKEN
+	@bad=0; \
+	if grep -nwE 'ssh|scp' .github/workflows/*.yml; then echo "C14: ssh/scp у workflow"; bad=1; fi; \
+	if grep -noE 'secrets\.[A-Za-z0-9_]+' .github/workflows/*.yml | grep -v 'secrets\.GITHUB_TOKEN$$'; then \
+	  echo "C14: секрет, крім GITHUB_TOKEN"; bad=1; fi; \
+	exit $$bad
+
 check: fmt-check lint boundaries # pre-commit
 
 prepush: test ac-check smoke # pre-push
 
-ci: check prepush coverage build audit spec-check log-check
+ci: check prepush coverage build audit spec-check log-check commit-check image workflow-check # C1–C14

@@ -1,9 +1,13 @@
+# CI (spec §8, AC-30): job `ci` — обов'язковий статус ruleset-у `main` (AC-31).
 name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
+
+permissions:
+  contents: read
 
 jobs:
   ci:
@@ -16,4 +20,5 @@ jobs:
         with:
           bun-version: 1.3.14
       - run: bun install --frozen-lockfile
+      # C1–C14; у PR BASE = базова гілка (C10–C12), на push у main — порожній.
       - run: make ci BASE=${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}

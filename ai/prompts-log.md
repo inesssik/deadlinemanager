@@ -567,3 +567,16 @@ package.json
   | #9  | коміт `Оновив журнал промптів` | C12 `commit-check` | [48281053968](https://github.com/inesssik/deadlinemanager/actions/runs/48281053968) |
 
 - Staging-VM AI створити не може (немає доступу до хмари) — AC-33 (`/version` з інтернету) і AC-37 лишаються за студентом (`deploy/README.md`).
+
+## 2026-12-09 — staging на VM
+
+**Промпт (дослівно):**
+
+```text
+у мене є докер з убунту, ssh root@<адреса>, ось так підключатись, ssh ключ вже є
+```
+
+**Результат:**
+
+- Встановлено за `deploy/README.md` у `/opt/deadlinehub` (`SITE_ADDRESS=:80`, systemd-таймер); сервер спільний з іншими контейнерами — зайнято лише 80/443 і `127.0.0.1:3001/3002`.
+- Перший деплой агентом: `blue → green` за ~11 с; `make seed` — `docker compose exec green bun scripts/seed.js`.

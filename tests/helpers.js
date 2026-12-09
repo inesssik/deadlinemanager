@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { openDb } from '../server/db/index.js';
+import { prepareDb } from '../server/db/index.js';
 import { buildApp } from '../server/main.js';
 import { createMemoryRepos } from '../server/repositories/memory/index.js';
 import { createSqliteRepos } from '../server/repositories/sqlite/index.js';
@@ -28,7 +28,8 @@ export function setup({ store = 'memory', tasks = [], now = NOW, ...opts } = {})
   if (store === 'sqlite') {
     // Інтеграційний рівень (spec §7): файлова SQLite у тимчасовому каталозі.
     dir = mkdtempSync(join(tmpdir(), 'deadlinehub-it-'));
-    db = openDb(join(dir, 'test.db'));
+    // Міграції + seed тим самим runner-ом (spec §8).
+    db = prepareDb(join(dir, 'test.db'));
     seedSqlite(db, tasks);
     repos = createSqliteRepos(db);
   } else {

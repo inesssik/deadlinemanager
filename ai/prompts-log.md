@@ -555,3 +555,5 @@ package.json
 - Репозиторій тепер `inesssik/deadlinemanager`: remote і посилання (образ `ghcr.io/inesssik/deadlinemanager`) оновлено.
 - Default-гілка — `main`; ruleset `main` створено з `.github/rulesets/main.json`. Перевірка AC-31: прямий push у `main` → `push declined due to repository rule violations` («Required status check "ci" is expected»).
 - ADR 0011: прибрано варіант «Docker Hub» — його додав AI, у spec він не розглядався (DoD: лише справді розглянуті варіанти).
+
+- Навмисно зламаний PR `broken/commit` (AC-30) — після перевірки закривається без мерджу.

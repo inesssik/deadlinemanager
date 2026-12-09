@@ -1,0 +1,9 @@
+[Unit]
+Description=DeadlineHub staging: blue-green pull-агент (spec §8)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/deadlinehub/deploy
+ExecStart=/opt/deadlinehub/deploy/bluegreen.sh

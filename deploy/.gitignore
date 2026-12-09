@@ -1,0 +1,5 @@
+# стан pull-агента на VM
+.env
+.env.tmp
+state/
+caddy/upstream.caddy

@@ -15,6 +15,7 @@ export default [
         structuredClone: 'readonly',
         performance: 'readonly',
         fetch: 'readonly',
+        Worker: 'readonly',
       },
     },
   },
@@ -30,6 +31,11 @@ export default [
         },
       ],
     },
+  },
+  {
+    // Воркер фонових міграцій (spec §8)
+    files: ['server/db/migration-worker.js'],
+    languageOptions: { globals: { self: 'readonly', postMessage: 'readonly' } },
   },
   {
     files: ['.dependency-cruiser.cjs'],

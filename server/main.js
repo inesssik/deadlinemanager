@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import Fastify, { LogController } from 'fastify';
 import { als, setRootLogger } from './context.js';
-import { openDb } from './db/index.js';
+import { MIGRATIONS_DIR, migrateSchema, openDb, startBackgroundMigrations } from './db/index.js';
 import { createMemoryRepos } from './repositories/memory/index.js';
 import { createSqliteRepos } from './repositories/sqlite/index.js';
 import healthRoutes from './routes/health.js';
@@ -98,8 +98,32 @@ export function gitSha() {
   }
 }
 
-// Етап 2: сервер працює на SQLite (DB_PATH).
-if (import.meta.main) {
-  const db = openDb(process.env.DB_PATH ?? './data/deadlinehub.db');
-  await buildApp({ db, version: gitSha() }).listen({ port: Number(process.env.PORT ?? 3000) });
+// Старт (spec §8): schema-міграції до listen (AC-34), data/indexes — у фоні після (AC-35).
+// Seed не виконується (AC-36). background — проміс фонових міграцій, не відхиляється.
+export async function start({
+  dbPath = process.env.DB_PATH ?? './data/deadlinehub.db',
+  port = Number(process.env.PORT ?? 3000),
+  host = process.env.HOST ?? 'localhost',
+  migrationsDir = MIGRATIONS_DIR,
+  version = gitSha(),
+  logger,
+  pauseMs,
+} = {}) {
+  const db = openDb(dbPath);
+  const app = buildApp({ db, version, logger });
+  try {
+    migrateSchema(db, { dir: migrationsDir, log: app.log });
+    await app.listen({ port, host });
+  } catch (err) {
+    await app.close();
+    throw err;
+  }
+  const background = startBackgroundMigrations(dbPath, {
+    dir: migrationsDir,
+    log: app.log,
+    pauseMs,
+  });
+  return { app, background };
 }
+
+if (import.meta.main) await start();

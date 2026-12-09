@@ -505,3 +505,53 @@ package.json
 - `package.json`: `overrides: { "cross-spawn": "7.1.2" }` (виправлена гілка 7.x, без мажорного 8.0.0); `bun.lock` оновлено.
 - Перевірено: `make audit` і `make ci BASE=main` — код 0 (124 pass); Stryker з новим `cross-spawn` працює (`states.js` — 100 %).
 - Коміт `chore(deps)` разом із правками користувача в `DEFENSE-task3.md` і `ai/prompts-log.md`; гілку `task3` запушено.
+
+# Сесія 10 — завдання 4: CI/CD
+
+## 2026-12-09 — CI C1–C14, CD у GHCR, міграції, blue-green staging за spec
+
+**Промпт (дослівно):**
+
+```text
+Зроби завдання по spec.md, подивись що треба робити через diff
+```
+
+(diff spec — вимоги, написані користувачем: §8 «CI/CD», AC-30…AC-38, міграції `schema/data/indexes`, seed лише `make seed`, ADR 0011–0014.)
+
+**Питання AI → відповідь користувача:**
+
+| Питання                                                                                                                                           | Відповідь            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| `bun:sqlite` синхронний: index-міграція «у фоні після listen» у головному потоці блокує event loop на час побудови індексу. Як виконувати фонові? | «Worker»             |
+| Default-гілка `main` і ruleset (AC-31) — зміни налаштувань публічного репозиторію. Хто застосовує?                                                | «Застосуй через gh»  |
+| Staging-VM створити AI не може. Що підготувати в `deploy/`?                                                                                       | «Файли + інструкція» |
+| `data/` та `indexes/` порожні — додати реальну index-міграцію, щоб механізм було видно на staging?                                                | «Так, 0001-indexes»  |
+
+**Результат:**
+
+- Міграції (`server/db/migrations.js`, ADR 0013): `schema.sql` → `schema/0001-init.sql`; `migrateSchema` — одна транзакція `BEGIN IMMEDIATE` до `listen`; `data/` (один DML-оператор, повтор батчами до 0 змін) та `indexes/` — у Worker (`migration-worker.js`) з власним підключенням і `busy_timeout`; облік — `schema_migrations (id, kind, applied_at)`. `indexes/0001-task-history-task.sql` — під запит історії.
+- `server/main.js`: `start()` — schema → `listen` → фонові міграції; seed не виконується. `make seed` (`scripts/seed.js`); E2E і інтеграційні тести застосовують міграції + seed тим самим runner-ом. Тести AC-34…AC-36 (`tests/integration/migrations.test.js`).
+- `Makefile`: `TASK = 4`; C8 — усі міграції на порожній БД; C10 — `server/db/migrations/`; C12 `make commit-check` (commitlint, `config-conventional`); C13 `make image` (`Dockerfile`, `GIT_SHA` — build-arg і label `org.opencontainers.image.revision`); C14 `make workflow-check`.
+- `.github/workflows/cd.yml`: `:<sha>` і `:staging` у GHCR лише з `GITHUB_TOKEN`.
+- `deploy/`: `compose.yml` (Caddy + `blue`/`green` на томі SQLite), `bluegreen.sh` (кроки 1–4 spec §8), systemd-таймер, `probe.sh`, `README.md` з установкою на VM.
+- ADR 0011–0014.
+- Перевірено локально: образ стартує, `/version` = build-arg; симуляція blue-green з локальним registry — перший деплой, повторний запуск (digest не змінився → вихід), оновлення під `probe.sh` (160 × `2xx`, 0 не-2xx), зламаний образ (exit 1) → «ВІДМОВА», трафік на старому слоті.
+- Знахідки AI:
+  - `RepoDigests[0]` образу може належати іншому репозиторію (локальний тег) — digest береться фільтром за репозиторієм `IMAGE`;
+  - Bun без явного `functions` у `coverageThreshold` перевіряє функції з порогом ~0.9 по файлу: непокритий `worker.onerror` валив C6 при 131 зеленому тесті. Поріг не змінювали — обробку помилок воркера зведено в одну функцію;
+  - на Windows видалення тимчасової БД одразу після `terminate()` воркера давало `EBUSY`: воркер тепер закриває підключення до повідомлення `done`.
+  - C12 спрацював на коміті самого AI: `ci: C1–C14 — …` — `subject-case` вважає заголовок, що починається з великої літери, sentence-case. Повідомлення виправлено до push (`ci: перевірки C1–C14 — …`; наступна спроба впала на `header-max-length` 101 > 100 — скорочено); правило `config-conventional` не змінювали.
+
+## 2026-12-09 — ruleset, зламані PR, мердж
+
+**Промпт (дослівно):**
+
+```text
+респект мені репозиторій віддав, пробуй робити перше, А також зроби сам все інше
+```
+
+**Результат:**
+
+- Репозиторій тепер `inesssik/deadlinemanager`: remote і посилання (образ `ghcr.io/inesssik/deadlinemanager`) оновлено.
+- Default-гілка — `main`; ruleset `main` створено з `.github/rulesets/main.json`. Перевірка AC-31: прямий push у `main` → `push declined due to repository rule violations` («Required status check "ci" is expected»).
+- ADR 0011: прибрано варіант «Docker Hub» — його додав AI, у spec він не розглядався (DoD: лише справді розглянуті варіанти).

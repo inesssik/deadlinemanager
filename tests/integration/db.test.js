@@ -2,7 +2,7 @@ import { afterEach, expect, test } from 'bun:test';
 import { rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { openDb } from '../../server/db/index.js';
+import { prepareDb } from '../../server/db/index.js';
 import { buildApp } from '../../server/main.js';
 import { isSourceFailure } from '../../server/repositories/sqlite/index.js';
 import { requestHash } from '../../server/services/commands/create-task.js';
@@ -33,8 +33,8 @@ test('AC-21: закрите підключення → 503 SOURCE_UNAVAILABLE з
 
 test('AC-21: SQLITE_BUSY (БД заблокована іншим підключенням) → 503 без ретраїв, нічого не записано', async () => {
   const path = join(tmpdir(), `deadlinehub-busy-${process.pid}.db`);
-  const db = openDb(path);
-  const other = openDb(path);
+  const db = prepareDb(path);
+  const other = prepareDb(path);
   cleanup = () => {
     other.close();
     for (const suffix of ['', '-wal', '-shm']) rmSync(path + suffix, { force: true });

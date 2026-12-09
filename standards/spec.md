@@ -4,7 +4,7 @@
 
 - **У межах:** REST API (JSON) для задач одного студента: створення, перегляд, список, зміна статусу, історія.
 - **Ініціатор:** заголовок `X-User-Id` без перевірки (без нього — `anonymous`); пишеться в лог і в `task_history.changed_by`.
-- **Поза межами:** авторизація, таблиця користувачів, колаборація, UI, CRUD курсів (курси — із `server/db/seed.sql`), серверні ретраї (повтор робить клієнт, безпечно завдяки `Idempotency-Key`), Docker (SQLite — файл у процесі, контейнер нічого не піднімає; §7).
+- **Поза межами:** авторизація, таблиця користувачів, колаборація, UI, CRUD курсів (курси — із `server/db/seed.sql`), серверні ретраї (повтор робить клієнт, безпечно завдяки `Idempotency-Key`), Docker у тестах (SQLite — файл у процесі; §7). Завдання 4: prod-середовище (лише той самий образ і механізм, §8), керована БД, автомасштабування, rollback БД (міграції лише вперед).
 - **Наступні завдання:** нагадування (`reminders`) — зараз лише таблиця в схемі.
 
 ## 2. Модулі та взаємодія
@@ -15,7 +15,7 @@
 | `server/services`     | `TaskService`: команди, стратегії, події; порти сховища; бізнес-логи                                                                | `domain`, `context`                                    |
 | `server/repositories` | **лише тут SQL і транзакції**; помилки драйвера → `SourceUnavailableError`; лог кожного SQL. `memory/` — in-memory реалізації       | `domain`, `db`, `context`                              |
 | `server/context.js`   | `AsyncLocalStorage`: `{ requestId, userId, log }`, `getContext()`, проксі `log` (ADR 0010)                                          | —                                                      |
-| `server/db`           | підключення `bun:sqlite`, `schema.sql`, `seed.sql`                                                                                  | —                                                      |
+| `server/db`           | підключення `bun:sqlite`, міграції `migrations/{schema,data,indexes}/` і їх runner, `seed.sql` (§8)                                 | —                                                      |
 | `server/routes`       | HTTP: запит, заголовки, JSON Schema (Ajv), виклик сервісу; без `try/catch`                                                          | `services`, `domain` (лише `errors.js` і `schemas.js`) |
 | `server/main.js`      | composition root: БД і репозиторії → конструктор `TaskService`; стратегії, підписники; хуки `onRequest`/`onSend`; `setErrorHandler` | усі                                                    |
 | `tests`               | `unit/`, `integration/`, `e2e/` на `bun:test` (§7)                                                                                  | усі                                                    |
@@ -43,6 +43,8 @@
 | `GET /tasks/:id/history`  | —                                                  | `200` масив за `changedAt`                                 | `404`        |
 | `GET /health`             | —                                                  | `200 { "status": "ok" }`                                   | —            |
 | `GET /version`            | —                                                  | `200 { "version": "<sha>" }` (`GIT_SHA` / git / `unknown`) | —            |
+
+`GET /health` відповідає лише після блокуючих міграцій (§8), тому є й readiness-перевіркою для blue-green. В образі `GIT_SHA` задається build-arg із SHA коміту.
 
 Задача: `{ id, title, courseId, courseName, status, dueAt, createdAt, updatedAt, overdue }`, де `courseName = null` при `courseId = null`, а `overdue = status ≠ done && dueAt < now` обчислюється. Усі запити й відповіді можуть мати `503`/`500`.
 
@@ -111,37 +113,46 @@ erDiagram
 
 Назва тесту починається з `AC-N:`. C5 (`make ac-check`) вимагає тести для AC із «Завдання» ≤ `TASK` у `Makefile`; один критерій — `make ac ID=AC-N`.
 
-| ID    | Завдання | Критерій                                                                                                                                                     | Перевірка          |
-| ----- | :------: | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------ |
-| AC-1  |    2     | `POST /tasks` з валідними даними → `201`, `status = todo`, у `task_history` один запис `NULL → todo`.                                                        | `make ac ID=AC-1`  |
-| AC-2  |    2     | `title` коротший за 3 або довший за 120 символів після `trim` → `400 VALIDATION_ERROR`, у БД нічого не записано.                                             | `make ac ID=AC-2`  |
-| AC-3  |    2     | `dueAt` відсутній, некоректний або не в майбутньому → `400 VALIDATION_ERROR`.                                                                                | `make ac ID=AC-3`  |
-| AC-4  |    2     | Неіснуючий `courseId` → `400`; `courseId` відсутній або `null` → `201` з `courseId: null`.                                                                   | `make ac ID=AC-4`  |
-| AC-5  |    2     | `GET /tasks/:id` → `200` для існуючої задачі, `404 NOT_FOUND` для неіснуючої.                                                                                | `make ac ID=AC-5`  |
-| AC-6  |    2     | `GET /tasks?status=…&courseId=…` повертає лише задачі, що відповідають усім фільтрам; невідоме значення `status` → `400`.                                    | `make ac ID=AC-6`  |
-| AC-7  |    2     | Список відсортовано за `dueAt` за зростанням; `overdue = true` лише для невиконаних задач із `dueAt < now`.                                                  | `make ac ID=AC-7`  |
-| AC-8  |    2     | `GET /tasks?overdue=true` повертає лише прострочені задачі.                                                                                                  | `make ac ID=AC-8`  |
-| AC-9  |    2     | Переходи `todo→in_progress`, `in_progress→done`, `in_progress→todo` → `200`, `updatedAt` оновлено.                                                           | `make ac ID=AC-9`  |
-| AC-10 |    2     | `todo→done`, будь-який перехід із `done`, перехід у той самий або невідомий статус → `400`, `tasks` і `task_history` без змін.                               | `make ac ID=AC-10` |
-| AC-11 |    2     | `PATCH /tasks/:id/status` для неіснуючої задачі → `404`.                                                                                                     | `make ac ID=AC-11` |
-| AC-12 |    2     | Якщо запис в історію падає, статус задачі не змінюється (одна транзакція).                                                                                   | `make ac ID=AC-12` |
-| AC-13 |    2     | `GET /tasks/:id/history` повертає всі зміни в хронологічному порядку; `404` для неіснуючої задачі.                                                           | `make ac ID=AC-13` |
-| AC-14 |    2     | Нова стратегія, зареєстрована в тесті, застосовується без зміни `TaskService`.                                                                               | `make ac ID=AC-14` |
-| AC-15 |    1     | Межі модулів із розділу 2 не порушено.                                                                                                                       | `make boundaries`  |
-| AC-16 |    1     | `GET /version` → `200 { "version" }` із sha, переданим у `buildApp`.                                                                                         | `make ac ID=AC-16` |
-| AC-17 |    2     | Повторний `POST /tasks` з тим самим `Idempotency-Key` і тілом → `201` з тим самим `id`; у `tasks` і `task_history` по одному запису.                         | `make ac ID=AC-17` |
-| AC-18 |    2     | Той самий `Idempotency-Key` з іншим тілом → `409 IDEMPOTENCY_CONFLICT`, у БД нічого не додано; невалідний запит ключ не займає.                              | `make ac ID=AC-18` |
-| AC-19 |    2     | Усі рядки логу одного запиту (сервіс, SQL-операції репозиторію з результатом, обробник помилок) містять `requestId`, що дорівнює `X-Request-Id` відповіді.   | `make ac ID=AC-19` |
-| AC-20 |    2     | `X-User-Id` потрапляє в `task_history.changed_by` і в лог; без заголовка — `anonymous`.                                                                      | `make ac ID=AC-20` |
-| AC-21 |    2     | Збій БД (закрите підключення / `SQLITE_BUSY`) → `503 SOURCE_UNAVAILABLE`; непередбачена помилка → `500 INTERNAL` без стека в тілі; обидва з `requestId`.     | `make ac ID=AC-21` |
-| AC-22 |    2     | `GET /tasks` виконує рівно один SQL-запит незалежно від кількості задач; `courseName` заповнено.                                                             | `make ac ID=AC-22` |
-| AC-23 |    2     | У `server/routes` немає `try/catch` (ESLint `no-restricted-syntax`) і доступу до SQL (routes не імпортують `db`/`repositories`/`bun:sqlite`, C3).            | `make check`       |
-| AC-24 |    3     | `stateOf` × `canTransitionTo` перевірено для всіх пар `{todo, in_progress, done} × {todo, in_progress, done, невідомий}`; `stateOf('x')` → `undefined`.      | `make ac ID=AC-24` |
-| AC-25 |    3     | E2E: сервер як окремий процес на тимчасовій БД; `POST` → `GET /tasks` → `PATCH` → `GET …/history` через HTTP; після тесту процес зупинено, файл БД видалено. | `make ac ID=AC-25` |
-| AC-26 |    3     | `make test` на чистому клоні (після `bun install`) запускає unit, інтеграційні й E2E без ручних кроків і завершується з кодом 0.                             | `make test`        |
-| AC-27 |    3     | `make mutation` відтворює звіт; mutation score `server/domain` + `server/services` ≥ 80 %, для `domain/states.js` — 100 %.                                   | `make mutation`    |
-| AC-28 |    3     | Кожен вижилий мутант класифіковано (прогалина / еквівалентний / прийнятний); для кожної «прогалини» є тест, що вбиває мутанта.                               | `DEFENSE-task3.md` |
-| AC-29 |    3     | Топ-3 слабкі тести підсилено: на коміті до підсилення мутант виживає, після — убитий (SHA в DEFENSE).                                                        | `make mutation`    |
+| ID    | Завдання | Критерій                                                                                                                                                                                              | Перевірка             |
+| ----- | :------: | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| AC-1  |    2     | `POST /tasks` з валідними даними → `201`, `status = todo`, у `task_history` один запис `NULL → todo`.                                                                                                 | `make ac ID=AC-1`     |
+| AC-2  |    2     | `title` коротший за 3 або довший за 120 символів після `trim` → `400 VALIDATION_ERROR`, у БД нічого не записано.                                                                                      | `make ac ID=AC-2`     |
+| AC-3  |    2     | `dueAt` відсутній, некоректний або не в майбутньому → `400 VALIDATION_ERROR`.                                                                                                                         | `make ac ID=AC-3`     |
+| AC-4  |    2     | Неіснуючий `courseId` → `400`; `courseId` відсутній або `null` → `201` з `courseId: null`.                                                                                                            | `make ac ID=AC-4`     |
+| AC-5  |    2     | `GET /tasks/:id` → `200` для існуючої задачі, `404 NOT_FOUND` для неіснуючої.                                                                                                                         | `make ac ID=AC-5`     |
+| AC-6  |    2     | `GET /tasks?status=…&courseId=…` повертає лише задачі, що відповідають усім фільтрам; невідоме значення `status` → `400`.                                                                             | `make ac ID=AC-6`     |
+| AC-7  |    2     | Список відсортовано за `dueAt` за зростанням; `overdue = true` лише для невиконаних задач із `dueAt < now`.                                                                                           | `make ac ID=AC-7`     |
+| AC-8  |    2     | `GET /tasks?overdue=true` повертає лише прострочені задачі.                                                                                                                                           | `make ac ID=AC-8`     |
+| AC-9  |    2     | Переходи `todo→in_progress`, `in_progress→done`, `in_progress→todo` → `200`, `updatedAt` оновлено.                                                                                                    | `make ac ID=AC-9`     |
+| AC-10 |    2     | `todo→done`, будь-який перехід із `done`, перехід у той самий або невідомий статус → `400`, `tasks` і `task_history` без змін.                                                                        | `make ac ID=AC-10`    |
+| AC-11 |    2     | `PATCH /tasks/:id/status` для неіснуючої задачі → `404`.                                                                                                                                              | `make ac ID=AC-11`    |
+| AC-12 |    2     | Якщо запис в історію падає, статус задачі не змінюється (одна транзакція).                                                                                                                            | `make ac ID=AC-12`    |
+| AC-13 |    2     | `GET /tasks/:id/history` повертає всі зміни в хронологічному порядку; `404` для неіснуючої задачі.                                                                                                    | `make ac ID=AC-13`    |
+| AC-14 |    2     | Нова стратегія, зареєстрована в тесті, застосовується без зміни `TaskService`.                                                                                                                        | `make ac ID=AC-14`    |
+| AC-15 |    1     | Межі модулів із розділу 2 не порушено.                                                                                                                                                                | `make boundaries`     |
+| AC-16 |    1     | `GET /version` → `200 { "version" }` із sha, переданим у `buildApp`.                                                                                                                                  | `make ac ID=AC-16`    |
+| AC-17 |    2     | Повторний `POST /tasks` з тим самим `Idempotency-Key` і тілом → `201` з тим самим `id`; у `tasks` і `task_history` по одному запису.                                                                  | `make ac ID=AC-17`    |
+| AC-18 |    2     | Той самий `Idempotency-Key` з іншим тілом → `409 IDEMPOTENCY_CONFLICT`, у БД нічого не додано; невалідний запит ключ не займає.                                                                       | `make ac ID=AC-18`    |
+| AC-19 |    2     | Усі рядки логу одного запиту (сервіс, SQL-операції репозиторію з результатом, обробник помилок) містять `requestId`, що дорівнює `X-Request-Id` відповіді.                                            | `make ac ID=AC-19`    |
+| AC-20 |    2     | `X-User-Id` потрапляє в `task_history.changed_by` і в лог; без заголовка — `anonymous`.                                                                                                               | `make ac ID=AC-20`    |
+| AC-21 |    2     | Збій БД (закрите підключення / `SQLITE_BUSY`) → `503 SOURCE_UNAVAILABLE`; непередбачена помилка → `500 INTERNAL` без стека в тілі; обидва з `requestId`.                                              | `make ac ID=AC-21`    |
+| AC-22 |    2     | `GET /tasks` виконує рівно один SQL-запит незалежно від кількості задач; `courseName` заповнено.                                                                                                      | `make ac ID=AC-22`    |
+| AC-23 |    2     | У `server/routes` немає `try/catch` (ESLint `no-restricted-syntax`) і доступу до SQL (routes не імпортують `db`/`repositories`/`bun:sqlite`, C3).                                                     | `make check`          |
+| AC-24 |    3     | `stateOf` × `canTransitionTo` перевірено для всіх пар `{todo, in_progress, done} × {todo, in_progress, done, невідомий}`; `stateOf('x')` → `undefined`.                                               | `make ac ID=AC-24`    |
+| AC-25 |    3     | E2E: сервер як окремий процес на тимчасовій БД; `POST` → `GET /tasks` → `PATCH` → `GET …/history` через HTTP; після тесту процес зупинено, файл БД видалено.                                          | `make ac ID=AC-25`    |
+| AC-26 |    3     | `make test` на чистому клоні (після `bun install`) запускає unit, інтеграційні й E2E без ручних кроків і завершується з кодом 0.                                                                      | `make test`           |
+| AC-27 |    3     | `make mutation` відтворює звіт; mutation score `server/domain` + `server/services` ≥ 80 %, для `domain/states.js` — 100 %.                                                                            | `make mutation`       |
+| AC-28 |    3     | Кожен вижилий мутант класифіковано (прогалина / еквівалентний / прийнятний); для кожної «прогалини» є тест, що вбиває мутанта.                                                                        | `DEFENSE-task3.md`    |
+| AC-29 |    3     | Топ-3 слабкі тести підсилено: на коміті до підсилення мутант виживає, після — убитий (SHA в DEFENSE).                                                                                                 | `make mutation`       |
+| AC-30 |    4     | CI на PR запускає C1–C14; порушення будь-якої перевірки (формат, лінт, тест, збірка образу, коміт) → job `ci` червоний. Навмисно зламані PR — у DEFENSE.                                              | `DEFENSE-task4.md`    |
+| AC-31 |    4     | У `main` неможливо змерджити PR без зеленого `ci` чи гілки, що відстала від `main`; прямий push у `main` відхиляється.                                                                                | ruleset `main`        |
+| AC-32 |    4     | Коміт PR не за conventional commits → C12 падає; коректні повідомлення проходять.                                                                                                                     | `make commit-check`   |
+| AC-33 |    4     | Push у `main` → образ `:<sha>` у GHCR; ≤ 10 хв після цього `GET <staging>/version` з інтернету повертає той самий `<sha>`.                                                                            | `curl …/version`      |
+| AC-34 |    4     | Schema-міграції застосовуються на старті до `listen` рівно один раз (запис у `schema_migrations`); повторний старт нічого не змінює.                                                                  | `make ac ID=AC-34`    |
+| AC-35 |    4     | Data- та index-міграції виконуються після `listen`: поки вони тривають, `GET /health` → `200`; помилка фонової міграції логується й не зупиняє процес.                                                | `make ac ID=AC-35`    |
+| AC-36 |    4     | Старт сервера (міграції) не виконує seed; `make seed` заповнює `courses` і повторний запуск не створює дублікатів.                                                                                    | `make ac ID=AC-36`    |
+| AC-37 |    4     | Blue-green: нова версія, що не відповіла `200` на `/health` з очікуваним `/version` за 120 с, трафіку не отримує, працює стара; під час успішного деплою безперервний `curl /health` не має не-`2xx`. | `deploy/` лог         |
+| AC-38 |    4     | Workflow-и не містять `ssh`/`scp` і не використовують секретів, крім `GITHUB_TOKEN`; раннер не має доступу до БД staging/prod.                                                                        | `make workflow-check` |
 
 ## 7. Тестування (завдання 3)
 
@@ -155,3 +166,41 @@ erDiagram
 - **Гілки:** `bun test --coverage` рахує лише рядки (поріг C6 лишається). Покриття гілок критичної логіки (`server/domain`, `server/services`) підтверджує mutation score, бо мутанти умов (`<`→`<=`, `&&`→`||`, `===`→`!==`, `true`/`false`) — це саме перевірка гілок.
 - **Мутації:** `make mutation` запускає StrykerJS (`@stryker-mutator/core`) із вбудованим command runner (`testRunner: "command"`; окремого пакета немає), команда — `bun test tests/unit tests/integration`. `mutate` охоплює `server/domain/**/*.js` і `server/services/**/*.js`, поріг `break` — 80 %. HTML-звіт іде в `reports/mutation/` (у `.gitignore`).
 - **Звіт і аудит** (`DEFENSE-task3.md`, пише студент): кожного вижилого мутанта віднесено до однієї з категорій — _реальна прогалина_ (додано тест), _еквівалентний_ (поведінку не змінює, пояснено чому) або _прийнятний_ (свідомо не тестуємо, з причиною). Окремо — топ-3 місця, де «зелені» тести не ловили реальний баг: мутант, тест-підсилення, коміт.
+
+## 8. CI/CD (завдання 4)
+
+**CI** — `.github/workflows/ci.yml`, job `ci` на кожен PR і push у `main`: `make ci` = C1–C14.
+
+| Що                   | Перевірки                                                                                                               |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Стиль, лінт          | C1 Prettier, C2 ESLint, C3 межі модулів                                                                                 |
+| Тести                | C4 unit + integration + e2e, C5 AC-покриття, C6 покриття, C7 smoke                                                      |
+| Білд                 | C8 `bun install --frozen-lockfile` + міграції на порожній БД, C13 `make image` (`docker build`)                         |
+| Безпека, процес      | C9 `bun audit`, C10 spec змінено разом із `routes`/`migrations`, C11 журнал промптів, C14 `make workflow-check` (AC-38) |
+| Conventional commits | C12 `make commit-check BASE=…` — commitlint (`config-conventional`) на коміти `BASE..HEAD`                              |
+
+**Політика мерджа:** ruleset на `main` — зміни лише через PR, обов'язковий статус `ci` (strict: гілка актуальна з `main`), без bypass; default-гілка репозиторію — `main`.
+
+**CD** — `.github/workflows/cd.yml` на push у `main` (після мерджу): збирає образ з `GIT_SHA=${{ github.sha }}`, пушить у GHCR як `:<sha>` і `:staging` (лише `GITHUB_TOKEN`). Далі раннер нічого не робить: без SSH, без секретів і мережевого доступу до staging/prod.
+
+**Staging** — VM з публічною адресою, Docker Compose: Caddy (вхід, HTTP(S)) + два слоти `blue`/`green` одного образу на спільному томі з SQLite (WAL). Pull-агент `deploy/bluegreen.sh` (systemd-таймер, щохвилини) на VM:
+
+1. Digest `:staging` не змінився → вихід.
+2. Підняти неактивний слот із новим образом; на старті він сам виконує schema-міграції (той самий механізм, що й на prod).
+3. Чекати `GET /health` = `200` і `GET /version` = SHA образу (≤ 120 с). Не дочекався → зупинити новий слот, трафік лишається на старому (AC-37).
+4. Перемкнути upstream Caddy на новий слот (`caddy reload`, без розриву з'єднань), зупинити старий.
+
+**Міграції** — `server/db/migrations/`, таблиця `schema_migrations (id, kind, applied_at)`, лише вперед:
+
+| Крок      | Каталог    | Коли                                               | Правило                                                                                       |
+| --------- | ---------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Структура | `schema/`  | на старті, до `listen`, `BEGIN IMMEDIATE`, блокує  | лише сумісні з попередньою версією зміни (expand/contract): blue і green працюють на одній БД |
+| Дані      | `data/`    | у фоні після `listen`, батчами, не блокує          | ідемпотентні оновлення                                                                        |
+| Індекси   | `indexes/` | у фоні після `listen`, без таймауту старту         | `CREATE INDEX IF NOT EXISTS`; довгий індекс не спричиняє циклу «таймаут → падіння → рестарт»  |
+| Seed      | `seed.sql` | лише `make seed` (вручну / у тестах), не на старті | `INSERT OR IGNORE`                                                                            |
+
+Поточний `schema.sql` стає `schema/0001-init.sql`. Тести застосовують міграції + seed тим самим runner-ом.
+
+**Аудит** (`DEFENSE-task4.md`, пише студент): по одному навмисно зламаному PR на формат, лінт, тест, збірку й conventional commit — посилання на червоні прогони й заблоковану кнопку merge; посилання на успішний прогін CD і відповідь `/version` staging. `/version` знадобиться в завданні 5.
+
+**ADR:** 0011 — CI/CD на GitHub Actions + GHCR; 0012 — staging: VM + pull-агент + blue-green на Caddy (проти Fly.io/Render: blue-green там несумісний із томом SQLite); 0013 — власний runner міграцій (проти dbmate); 0014 — commitlint (проти власного regex).

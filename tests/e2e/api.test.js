@@ -39,9 +39,18 @@ beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), 'deadlinehub-e2e-'));
   const port = await freePort();
   base = `http://localhost:${port}`;
+  const env = {
+    ...process.env,
+    DB_PATH: join(dir, 'e2e.db'),
+    PORT: String(port),
+    LOG_LEVEL: 'warn',
+  };
+  // Старт сервера seed не виконує (AC-36): курси — тим самим скриптом, що й `make seed`.
+  const seeded = Bun.spawnSync([process.execPath, 'scripts/seed.js'], { cwd: ROOT, env });
+  if (!seeded.success) throw new Error(`seed: ${seeded.stderr}`);
   proc = Bun.spawn([process.execPath, 'server/main.js'], {
     cwd: ROOT,
-    env: { ...process.env, DB_PATH: join(dir, 'e2e.db'), PORT: String(port), LOG_LEVEL: 'warn' },
+    env,
     stdout: 'ignore',
     stderr: 'inherit',
   });

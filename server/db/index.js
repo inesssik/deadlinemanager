@@ -8,9 +8,14 @@ export { MIGRATIONS_DIR, migrateBackground, migrateSchema };
 
 const SEED = readFileSync(new URL('./seed.sql', import.meta.url), 'utf8');
 
-export function openDb(path = ':memory:') {
+// AC-39 (spec §5): чужий запис (фонова міграція, інший слот) чекаємо в SQLite до 2 с, а не
+// падаємо одразу; це очікування блокування, не повтор запиту. Довше → SQLITE_BUSY → 503.
+export const BUSY_TIMEOUT_MS = 2000;
+
+export function openDb(path = ':memory:', { busyTimeoutMs = BUSY_TIMEOUT_MS } = {}) {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const db = new Database(path, { strict: true });
+  db.run(`PRAGMA busy_timeout = ${Number(busyTimeoutMs)}`);
   db.run('PRAGMA foreign_keys = ON');
   db.run('PRAGMA journal_mode = WAL');
   return db;

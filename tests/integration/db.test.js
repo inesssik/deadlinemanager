@@ -31,7 +31,7 @@ test('AC-21: закрите підключення → 503 SOURCE_UNAVAILABLE з
   });
 });
 
-test('AC-21: SQLITE_BUSY (БД заблокована іншим підключенням) → 503 без ретраїв, нічого не записано', async () => {
+test('AC-21, AC-39: SQLITE_BUSY довше busy_timeout (2 с) → 503 без ретраїв, нічого не записано', async () => {
   const path = join(tmpdir(), `deadlinehub-busy-${process.pid}.db`);
   const db = prepareDb(path);
   const other = prepareDb(path);
@@ -126,4 +126,38 @@ test('гонка Idempotency-Key, інше тіло → 409 IDEMPOTENCY_CONFLICT
   const res = await ctx.call('POST', '/tasks', valid, { 'idempotency-key': 'k' });
   expect(res.statusCode).toBe(409);
   expect(ctx.repos.tasks.list().map((t) => t.id)).toEqual([99]);
+});
+
+// Блокування тримає окремий процес (як Worker міграцій чи інший слот): busy_timeout працює
+// лише тоді, коли чужий запис справді може завершитися, поки цей потік чекає.
+test('AC-39: запис під час чужого блокування < 2 с чекає й виконується → 201', async () => {
+  const path = join(tmpdir(), `deadlinehub-wait-${process.pid}.db`);
+  const db = prepareDb(path);
+  cleanup = () => {
+    for (const suffix of ['', '-wal', '-shm']) rmSync(path + suffix, { force: true });
+  };
+  ctx = { app: buildApp({ db, now: () => NOW, logger: false }) };
+  const holder = Bun.spawn(
+    [
+      process.execPath,
+      '-e',
+      `const { Database } = require('bun:sqlite');
+       const db = new Database(process.argv[1]);
+       db.run('BEGIN IMMEDIATE');
+       console.log('locked');
+       Bun.sleepSync(500);
+       db.run('COMMIT');
+       db.close();`,
+      path,
+    ],
+    { stdout: 'pipe' },
+  );
+  const reader = holder.stdout.getReader();
+  expect(Buffer.from((await reader.read()).value).toString()).toContain('locked');
+
+  const started = performance.now();
+  const res = await ctx.app.inject({ method: 'POST', url: '/tasks', payload: valid });
+  expect(res.statusCode).toBe(201);
+  expect(performance.now() - started).toBeGreaterThan(200); // справді чекав на блокування
+  await holder.exited;
 });

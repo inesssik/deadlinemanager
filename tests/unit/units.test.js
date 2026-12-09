@@ -1,17 +1,7 @@
 import { expect, test } from 'bun:test';
-import { als, getContext, log, setRootLogger } from '../server/context.js';
-import { STATUSES } from '../server/domain/schemas.js';
-import { stateOf } from '../server/domain/states.js';
-import { EventBus } from '../server/services/events.js';
-import { buildApp, toHttpError } from '../server/main.js';
-import { setup } from './helpers.js';
-
-test('State: дозволені лише переходи з README', () => {
-  const allowed = STATUSES.flatMap((from) =>
-    STATUSES.filter((to) => stateOf(from).canTransitionTo(to)).map((to) => `${from}→${to}`),
-  );
-  expect(allowed).toEqual(['todo→in_progress', 'in_progress→todo', 'in_progress→done']);
-});
+import { als, getContext, log, setRootLogger } from '../../server/context.js';
+import { EventBus } from '../../server/services/events.js';
+import { toHttpError } from '../../server/main.js';
 
 test('context: поза запитом log пише в кореневий логер, у запиті — у логер контексту', () => {
   const lines = [];
@@ -60,29 +50,4 @@ test('toHttpError: доменні коди, помилки Fastify 4xx і реш
     code: 'INTERNAL',
     message: 'Внутрішня помилка сервера',
   });
-});
-
-test('непідтримуваний Content-Type → 415 через глобальний обробник', async () => {
-  const { app } = setup();
-  const res = await app.inject({
-    method: 'POST',
-    url: '/tasks',
-    payload: 'x',
-    headers: { 'content-type': 'application/xml' },
-  });
-  expect(res.statusCode).toBe(415);
-  expect(res.json().error.requestId).toBe(res.headers['x-request-id']);
-  await app.close();
-});
-
-test('buildApp за замовчуванням: in-memory репозиторії й системний годинник', async () => {
-  const app = buildApp({ logger: false });
-  const res = await app.inject({
-    method: 'POST',
-    url: '/tasks',
-    payload: { title: 'Диплом', dueAt: '2099-01-01T00:00:00.000Z' },
-  });
-  expect(res.statusCode).toBe(201);
-  expect(Date.parse(res.json().createdAt)).toBeLessThanOrEqual(Date.now());
-  await app.close();
 });

@@ -62,6 +62,6 @@ module.exports = {
   ],
   options: {
     doNotFollow: { path: 'node_modules' },
-    exclude: { path: '^(node_modules|coverage|data)/' },
+    exclude: { path: '^(node_modules|coverage|data|reports|\\.stryker-tmp)/' },
   },
 };

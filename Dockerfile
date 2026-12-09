@@ -7,7 +7,7 @@ COPY server ./server
 COPY scripts/seed.js ./scripts/seed.js
 RUN mkdir -p /data && chown bun:bun /data
 ARG GIT_SHA=unknown
-LABEL org.opencontainers.image.source="https://github.com/respekttt/deadlinemanager" \
+LABEL org.opencontainers.image.source="https://github.com/inesssik/deadlinemanager" \
       org.opencontainers.image.revision="${GIT_SHA}"
 ENV NODE_ENV=production GIT_SHA=${GIT_SHA} DB_PATH=/data/deadlinehub.db HOST=0.0.0.0 PORT=3000
 USER bun

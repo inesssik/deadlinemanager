@@ -7,7 +7,7 @@
 set -eu
 cd "$(dirname "$0")"
 
-IMAGE=${IMAGE:-ghcr.io/respekttt/deadlinemanager:staging}
+IMAGE=${IMAGE:-ghcr.io/inesssik/deadlinemanager:staging}
 TIMEOUT=${TIMEOUT:-120}
 DRAIN=${DRAIN:-5}
 

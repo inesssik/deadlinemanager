@@ -24,6 +24,6 @@
 Ruleset `main` (AC-31) зберігається як код — `.github/rulesets/main.json`: зміни лише через PR, обов'язковий `ci` зі strict (гілка актуальна з `main`), без bypass, заборона force-push і видалення. Застосовує власник репозиторію (потрібен admin):
 
 ```sh
-gh repo edit respekttt/deadlinemanager --default-branch main
-gh api -X POST repos/respekttt/deadlinemanager/rulesets --input .github/rulesets/main.json
+gh repo edit inesssik/deadlinemanager --default-branch main
+gh api -X POST repos/inesssik/deadlinemanager/rulesets --input .github/rulesets/main.json
 ```

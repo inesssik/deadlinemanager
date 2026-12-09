@@ -1,6 +1,6 @@
 # Staging: VM + pull-агент + blue-green (spec §8, ADR 0012)
 
-Раннер GitHub лише пушить образ `ghcr.io/respekttt/deadlinemanager:<sha>` і `:staging` (`.github/workflows/cd.yml`). Усе інше робить VM сама: systemd-таймер щохвилини запускає `bluegreen.sh`.
+Раннер GitHub лише пушить образ `ghcr.io/inesssik/deadlinemanager:<sha>` і `:staging` (`.github/workflows/cd.yml`). Усе інше робить VM сама: systemd-таймер щохвилини запускає `bluegreen.sh`.
 
 | Файл                          | Що робить                                                                   |
 | ----------------------------- | --------------------------------------------------------------------------- |
@@ -13,7 +13,7 @@
 ## Встановлення (Ubuntu 24.04, Docker Engine + compose plugin, публічна IP)
 
 ```sh
-sudo git clone https://github.com/respekttt/deadlinemanager /opt/deadlinehub
+sudo git clone https://github.com/inesssik/deadlinemanager /opt/deadlinehub
 cd /opt/deadlinehub/deploy
 echo 'SITE_ADDRESS=:80' | sudo tee .env   # або домен, напр. staging.example.com — тоді HTTPS від Caddy
 sudo cp systemd/deadlinehub-bluegreen.* /etc/systemd/system/

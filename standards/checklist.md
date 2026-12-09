@@ -20,3 +20,10 @@
 | C14 | Workflow-и без `ssh`/`scp` і без секретів, крім `GITHUB_TOKEN` (AC-38)                         | `make workflow-check` |            |          |   ✓    |
 
 Групи: `make check` = C1–C3 (pre-commit), `make prepush` = C4, C5, C7 (pre-push), `make ci` = C1–C14 (job `ci` у `.github/workflows/ci.yml` — обов'язковий статус ruleset-у `main`, spec §8).
+
+Ruleset `main` (AC-31) зберігається як код — `.github/rulesets/main.json`: зміни лише через PR, обов'язковий `ci` зі strict (гілка актуальна з `main`), без bypass, заборона force-push і видалення. Застосовує власник репозиторію (потрібен admin):
+
+```sh
+gh repo edit respekttt/deadlinemanager --default-branch main
+gh api -X POST repos/respekttt/deadlinemanager/rulesets --input .github/rulesets/main.json
+```

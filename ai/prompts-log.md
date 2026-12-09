@@ -555,3 +555,15 @@ package.json
 - Репозиторій тепер `inesssik/deadlinemanager`: remote і посилання (образ `ghcr.io/inesssik/deadlinemanager`) оновлено.
 - Default-гілка — `main`; ruleset `main` створено з `.github/rulesets/main.json`. Перевірка AC-31: прямий push у `main` → `push declined due to repository rule violations` («Required status check "ci" is expected»).
 - ADR 0011: прибрано варіант «Docker Hub» — його додав AI, у spec він не розглядався (DoD: лише справді розглянуті варіанти).
+- PR #4 змерджено (`c42ff4b`); CD [48280757837](https://github.com/inesssik/deadlinemanager/actions/runs/48280757837) — успішно; `ghcr.io/inesssik/deadlinemanager:staging` тягнеться без логіну, `GET /version` контейнера → `c42ff4bef294cae0e5d0903d9e3b28d6d597f1d5`.
+- Навмисно зламані PR (AC-30), у кожному падає саме своя перевірка, merge — `BLOCKED` (AC-31); у кожен доданий рядок журналу, щоб раніше не впала C11:
+
+  | PR  | Що зламано                     | Впала              | Прогін                                                                              |
+  | --- | ------------------------------ | ------------------ | ----------------------------------------------------------------------------------- |
+  | #5  | зайві пробіли в `health.js`    | C1 `fmt-check`     | [48280916444](https://github.com/inesssik/deadlinemanager/actions/runs/48280916444) |
+  | #6  | невикористана змінна           | C2 `lint`          | [48280951058](https://github.com/inesssik/deadlinemanager/actions/runs/48280951058) |
+  | #7  | `/health` → `status: 'down'`   | C4 `test` (smoke)  | [48280984377](https://github.com/inesssik/deadlinemanager/actions/runs/48280984377) |
+  | #8  | `COPY server-missing` у образі | C13 `image`        | [48281021781](https://github.com/inesssik/deadlinemanager/actions/runs/48281021781) |
+  | #9  | коміт `Оновив журнал промптів` | C12 `commit-check` | [48281053968](https://github.com/inesssik/deadlinemanager/actions/runs/48281053968) |
+
+- Staging-VM AI створити не може (немає доступу до хмари) — AC-33 (`/version` з інтернету) і AC-37 лишаються за студентом (`deploy/README.md`).

@@ -1,0 +1,5 @@
+# SITE_ADDRESS: ":80" (лише HTTP за IP) або домен — тоді Caddy сам отримує TLS-сертифікат.
+{$SITE_ADDRESS} {
+	# Активний слот (blue:3000 | green:3000) — у upstream.caddy, перемикає bluegreen.sh.
+	import upstream.caddy
+}

@@ -3,7 +3,7 @@ FROM oven/bun:1.3.14-alpine
 WORKDIR /app
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile --production --ignore-scripts
-COPY server ./server
+COPY server-missing ./server
 COPY scripts/seed.js ./scripts/seed.js
 RUN mkdir -p /data && chown bun:bun /data
 ARG GIT_SHA=unknown

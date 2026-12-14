@@ -2,7 +2,14 @@
 import { expect, test } from 'bun:test';
 import { attribute, moduleOf, pickModule } from '../../perf/cpuprofile.js';
 import { buildHistory, buildTasks, rankOf, requestOf, typeOf } from '../../perf/scenario.js';
-import { compareP95, counterAt, invalidReasons, median } from '../../perf/stats.js';
+import {
+  compareP95,
+  counterAt,
+  invalidReasons,
+  median,
+  summarize,
+  summarizeRepeat,
+} from '../../perf/stats.js';
 import { stateOf } from '../../server/domain/states.js';
 
 const tally = (items) =>
@@ -83,6 +90,37 @@ test('counterAt: інтерполяція між семплами; поза ни
   expect(() => counterAt(samples, 'cpuMs', 1001)).toThrow();
   expect(median([3, 1, 2])).toBe(2);
   expect(median([4, 1, 2, 3])).toBe(2.5);
+});
+
+test('AC-42: CPU — лише за вікно виміру, на запит і проти латентності; RAM — старт, пік, кінець', () => {
+  const metric = (avg) => ({ count: 100, avg, med: 1, 'p(95)': 2, 'p(99)': 3, max: 4 });
+  const raw = (avg) => ({
+    k6: {
+      ...Object.fromEntries(Object.keys(k6()).map((key) => [key, metric(1)])),
+      m_total: metric(avg),
+      m_clock: { min: 1000, max: 3000 },
+    },
+    // До вікна — 500 мс CPU старту, після — 900 мс: у розрахунок не входять.
+    samples: [
+      { at: 0, cpuMs: 0, throttledMs: 0, ramMb: 40 },
+      { at: 1000, cpuMs: 500, throttledMs: 0, ramMb: 60 },
+      { at: 3000, cpuMs: 700, throttledMs: 10, ramMb: 50 },
+      { at: 4000, cpuMs: 1600, throttledMs: 10, ramMb: 45 },
+    ],
+  });
+  const first = summarizeRepeat(raw(3));
+  expect(first.cpu).toEqual({
+    perRequestMs: 2,
+    waitPerRequestMs: 1,
+    utilizationPct: 10,
+    throttledMs: 10,
+  });
+  expect(first.ramMb).toEqual({ start: 40, peak: 60, end: 45 });
+  expect(first.types.list).toEqual({ count: 100, avg: 1, p50: 1, p95: 2, p99: 3, max: 4 });
+
+  const { total, cpu } = summarize([3, 9, 5].map((avg) => summarizeRepeat(raw(avg))));
+  expect(total.avg).toEqual({ median: 5, min: 3, max: 9 });
+  expect(cpu.waitPerRequestMs).toEqual({ median: 3, min: 1, max: 7 });
 });
 
 test('AC-51: медіана p95 порівнюється з максимумом базової лінії, межа включна', () => {

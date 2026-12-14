@@ -42,7 +42,7 @@ export function attribute(profile, { fromMs = -Infinity, toMs = Infinity } = {})
   return { samples, modules: shares(modules), functions: shares(functions) };
 }
 
-// Правило §9: найбільша частка CPU; якщо різниця двох перших менша за розкид — вирішують SQL-запити.
+// Правило §9: найбільша частка зайнятого часу потоку; якщо різниця двох перших менша за розкид — вирішують SQL-запити.
 export function pickModule(modules) {
   const [first, second] = Object.entries(modules)
     .filter(([name]) => name !== FRAMEWORK)

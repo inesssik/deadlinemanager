@@ -1,0 +1,113 @@
+{
+  "name": "after-extraction",
+  "measuredAt": "2026-12-14T14:37:13.504Z",
+  "environment": {
+    "cpu": "AMD Ryzen 7 7800X3D 8-Core Processor",
+    "docker": "29.1.3, Docker Desktop, 16 CPU",
+    "limits": {
+      "cpus": 1,
+      "memory": "512m"
+    },
+    "k6": "grafana/k6:2.4.0"
+  },
+  "version": "5184ea5aa161b083a1eb69d337605c8b09b6fec5",
+  "runs": 1000,
+  "queries": [
+    {
+      "op": "TaskRepository.list",
+      "sql": "SELECT t.id, t.title, t.course_id, c.name AS course_name, t.status,\n  t.due_at, t.created_at, t.updated_at\n  FROM tasks t LEFT JOIN courses c ON c.id = t.course_id",
+      "plan": [
+        "SCAN t",
+        "SEARCH c USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN"
+      ],
+      "returned": 200,
+      "read": 400,
+      "scanned": 200,
+      "medianMs": 0.15521250000000464
+    },
+    {
+      "op": "TaskRepository.findById",
+      "sql": "SELECT t.id, t.title, t.course_id, c.name AS course_name, t.status,\n  t.due_at, t.created_at, t.updated_at\n  FROM tasks t LEFT JOIN courses c ON c.id = t.course_id WHERE t.id = ?",
+      "plan": [
+        "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+        "SEARCH c USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN"
+      ],
+      "returned": 1,
+      "read": 2,
+      "scanned": 0,
+      "medianMs": 0.000992000000024973
+    },
+    {
+      "op": "CourseRepository.findById",
+      "sql": "SELECT id, name FROM courses WHERE id = ?",
+      "plan": [
+        "SEARCH courses USING INTEGER PRIMARY KEY (rowid=?)"
+      ],
+      "returned": 1,
+      "read": 1,
+      "scanned": 0,
+      "medianMs": 0.000411000000013928
+    },
+    {
+      "op": "HistoryRepository.listByTaskId",
+      "sql": "SELECT * FROM task_history WHERE task_id = ? ORDER BY changed_at, id",
+      "plan": [
+        "SEARCH task_history USING INDEX idx_task_history_task (task_id=?)"
+      ],
+      "returned": 3,
+      "read": 3,
+      "scanned": 0,
+      "medianMs": 0.0016630000000077416
+    },
+    {
+      "op": "IdempotencyRepository.find",
+      "sql": "SELECT key, request_hash, task_id FROM idempotency_keys WHERE key = ?",
+      "plan": [
+        "SEARCH idempotency_keys USING INDEX sqlite_autoindex_idempotency_keys_1 (key=?)"
+      ],
+      "returned": 0,
+      "read": 1,
+      "scanned": 0,
+      "medianMs": 0.0002409999999883894
+    },
+    {
+      "op": "TaskRepository.save (UPDATE)",
+      "sql": "UPDATE tasks SET status = ?, updated_at = ? WHERE id = ?",
+      "plan": [
+        "SEARCH tasks USING INTEGER PRIMARY KEY (rowid=?)"
+      ],
+      "returned": 0,
+      "read": 1,
+      "scanned": 0,
+      "medianMs": 0.0021790000000123655
+    },
+    {
+      "op": "TaskRepository.save (INSERT)",
+      "sql": "INSERT INTO tasks (course_id, title, status, due_at, created_at, updated_at)\n                 VALUES (?, ?, ?, ?, ?, ?)",
+      "plan": [],
+      "returned": 0,
+      "read": 0,
+      "scanned": 0,
+      "medianMs": 0.0022250000000099135
+    },
+    {
+      "op": "HistoryRepository.append",
+      "sql": "INSERT INTO task_history (task_id, from_status, to_status, changed_by, changed_at)\n                 VALUES (?, ?, ?, ?, ?)",
+      "plan": [],
+      "returned": 0,
+      "read": 0,
+      "scanned": 0,
+      "medianMs": 0.0014230000000452492
+    },
+    {
+      "op": "IdempotencyRepository.save",
+      "sql": "INSERT INTO idempotency_keys (key, request_hash, task_id, created_at) VALUES (?, ?, ?, ?)",
+      "plan": [],
+      "returned": 0,
+      "read": 0,
+      "scanned": 0,
+      "medianMs": 0.0010019999999713036
+    }
+  ],
+  "transactionMs": 2.4490599999999176
+}

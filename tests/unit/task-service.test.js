@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { als } from '../../server/context.js';
 import { IdempotencyRaceError, SourceUnavailableError } from '../../server/domain/errors.js';
-import { createMemoryRepos } from '../../server/repositories/memory/index.js';
+import { createMemoryRepos } from '../../server/main.js';
 import { CreateTaskCommand } from '../../server/services/commands/create-task.js';
 import { EventBus } from '../../server/services/events.js';
 import { registerHistoryRecorder } from '../../server/services/history-recorder.js';

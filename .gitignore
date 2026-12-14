@@ -3,3 +3,6 @@ data/
 coverage/
 reports/
 .stryker-tmp/
+# сирі профілі та виміри без NAME (spec §9)
+perf/raw/
+perf/results/latest.*

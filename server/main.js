@@ -1,10 +1,10 @@
 // Composition root (spec §2): ресурси, сервіс, контекст запиту, глобальний обробник помилок.
 import { randomUUID } from 'node:crypto';
+import { createMemoryStore, createSqliteStore } from '@deadlinehub/task-store';
 import Fastify, { LogController } from 'fastify';
-import { als, setRootLogger } from './context.js';
+import { als, log, setRootLogger } from './context.js';
 import { MIGRATIONS_DIR, migrateSchema, openDb, startBackgroundMigrations } from './db/index.js';
-import { createMemoryRepos } from './repositories/memory/index.js';
-import { createSqliteRepos } from './repositories/sqlite/index.js';
+import { IdempotencyRaceError, SourceUnavailableError } from './domain/errors.js';
 import healthRoutes from './routes/health.js';
 import taskRoutes from './routes/tasks.js';
 import versionRoutes from './routes/version.js';
@@ -38,6 +38,26 @@ export function toHttpError(err) {
   return { status: 500, code: 'INTERNAL', message: 'Внутрішня помилка сервера' };
 }
 
+// Курси прототипу без БД: ті самі, що в db/seed.sql.
+const PROTOTYPE_COURSES = [
+  { id: 1, name: 'Програмування' },
+  { id: 2, name: 'Бази даних' },
+  { id: 3, name: 'Математичний аналіз' },
+];
+
+// Єдине місце, де бібліотека сховища отримує реалізації своїх залежностей (spec §9, ADR 0017):
+// логер із requestId (ADR 0010), монотонний годинник, доменні помилки й підключення SQLite.
+const storeDeps = { logger: log, clock: () => performance.now() };
+const storeErrors = {
+  sourceUnavailable: (cause) => new SourceUnavailableError(cause),
+  idempotencyRace: () => new IdempotencyRaceError(),
+};
+
+export const createSqliteRepos = (db) =>
+  createSqliteStore({ ...storeDeps, errors: storeErrors, db });
+export const createMemoryRepos = ({ tasks } = {}) =>
+  createMemoryStore({ ...storeDeps, courses: PROTOTYPE_COURSES, tasks });
+
 export function buildApp({
   repos,
   db,
@@ -56,7 +76,7 @@ export function buildApp({
 
   const events = new EventBus();
   registerHistoryRecorder(events);
-  // Етап 2: з db — SQLite-репозиторії; без db — in-memory (прототип, unit-тести).
+  // Етап 2: з db — SQLite-сховище; без db — in-memory (прототип, unit-тести).
   repos ??= db ? createSqliteRepos(db) : createMemoryRepos();
   const service = new TaskService({ repos, events, strategies, now });
 

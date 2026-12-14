@@ -1,4 +1,5 @@
-// Порти сховища (Repository, spec §2). Реалізації: repositories/memory (прототип, unit-тести) і SQLite.
+// Порти сховища (Repository, spec §2). Реалізації — бібліотека
+// @deadlinehub/task-store (SQLite і in-memory); сервіс про неї не знає, її підключає main.js.
 // Записи — пласкі об'єкти з полями Task; усі часи — ISO 8601 UTC.
 
 /**

@@ -2,9 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { prepareDb } from '../server/db/index.js';
-import { buildApp } from '../server/main.js';
-import { createMemoryRepos } from '../server/repositories/memory/index.js';
-import { createSqliteRepos } from '../server/repositories/sqlite/index.js';
+import { buildApp, createMemoryRepos, createSqliteRepos } from '../server/main.js';
 
 export const NOW = new Date('2026-11-20T12:00:00.000Z');
 export const FUTURE = '2026-12-01T21:00:00.000Z';

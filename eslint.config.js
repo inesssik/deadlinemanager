@@ -1,7 +1,7 @@
 import js from '@eslint/js';
 
 export default [
-  { ignores: ['node_modules/', 'coverage/', 'data/', 'reports/', '.stryker-tmp/'] },
+  { ignores: ['node_modules/', 'coverage/', 'data/', 'reports/', '.stryker-tmp/', 'perf/raw/'] },
   js.configs.recommended,
   {
     languageOptions: {
@@ -17,6 +17,8 @@ export default [
         fetch: 'readonly',
         Worker: 'readonly',
         Buffer: 'readonly',
+        Response: 'readonly',
+        TextDecoder: 'readonly',
       },
     },
   },
@@ -37,6 +39,11 @@ export default [
     // Воркер фонових міграцій (spec §8)
     files: ['server/db/migration-worker.js'],
     languageOptions: { globals: { self: 'readonly', postMessage: 'readonly' } },
+  },
+  {
+    // Скрипт виконує k6, а не Bun (spec §9)
+    files: ['perf/k6.js'],
+    languageOptions: { globals: { __ENV: 'readonly' } },
   },
   {
     files: ['.dependency-cruiser.cjs'],

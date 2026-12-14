@@ -7,3 +7,6 @@ ai/sessions/
 standards/Definition of Done — з AI.md
 reports/
 .stryker-tmp/
+# згенеровані зведення вимірів (make load / profile / db-analyze)
+perf/results/
+perf/raw/

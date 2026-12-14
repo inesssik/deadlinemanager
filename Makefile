@@ -6,9 +6,10 @@ TASK ?= 4
 # C13: тег образу; CD передає GIT_SHA=${{ github.sha }} (spec §8).
 GIT_SHA ?= $(shell git rev-parse HEAD 2>/dev/null || echo unknown)
 IMAGE ?= deadlinehub
+NAME ?=
 
-.PHONY: run fmt fmt-check lint boundaries test ac ac-check coverage smoke mutation build audit \
-	spec-check log-check check prepush ci
+.PHONY: run seed fmt fmt-check lint boundaries test ac ac-check coverage smoke mutation load profile \
+	db-analyze build audit spec-check log-check commit-check image workflow-check check prepush ci
 
 run:
 	bun server/main.js
@@ -26,7 +27,7 @@ lint: # C2
 	bunx eslint --max-warnings=0 .
 
 boundaries: # C3, AC-15
-	bunx depcruise server tests --config .dependency-cruiser.cjs
+	bunx depcruise server tests perf --config .dependency-cruiser.cjs
 
 test: # C4, AC-26: unit + integration + e2e (spec §7)
 	bun test
@@ -51,6 +52,16 @@ smoke: # C7
 mutation: # AC-27, spec §7; звіт — reports/mutation/
 	bunx stryker run
 	bun scripts/mutation-check.js
+
+# Виміри (spec §9): потрібен Docker; NAME — ім'я файлів у perf/results/ (без нього — latest, у .gitignore).
+load: # AC-40…AC-42, AC-45, AC-51
+	bun perf/load.js $(NAME)
+
+profile: # AC-43
+	bun perf/profile.js $(NAME)
+
+db-analyze: # AC-44
+	bun perf/db-analyze.js $(NAME)
 
 build: # C8: залежності + усі міграції на порожній БД
 	bun install --frozen-lockfile

@@ -1,22 +1,44 @@
 # DEFENSE — Завдання 4: CI/CD, міграції, blue-green staging
 
-**1. Що я просив у AI:** реалізувати spec §8 (AC-30…AC-38) за diff `standards/spec.md` (`786bb1b`): CI C1–C14, CD у GHCR, міграції schema/data/indexes, staging з blue-green; далі — ruleset, зламані PR і встановлення на VM. Промпти й мої відповіді на питання AI: `ai/prompts-log.md`, «Сесія 10».
+## 1. Що я просив у AI та як вів роботу
 
-**2. Топ-3 розбіжності** (spec ↔ вихід AI):
+- **Вхідна задача:** реалізувати `spec §8` (`AC-30…AC-38`) за diff `standards/spec.md` (`786bb1b`): перевірки CI `C1–C14`, CD-публікація образу в GHCR, міграції (`schema`, `data`, `indexes`), staging із blue-green перемиканням; далі — ruleset на `main`, перевірка через зламані PR і розгортання на VM.
+- **Фіксація діалогу:** промпти та мої відповіді на уточнювальні запитання AI задокументовано в `ai/prompts-log.md` (розділ «Сесія 10»).
+- **Підхід:** AI використовувався для реалізації та чернеток артефактів, а рішення, перевірка гіпотез і коригування spec/коду залишалися за мною.
 
-| #   | Що було не так (проти якого пункту spec)                                                                                                                                                                                                                                                                                                             | Мій слід                                                               | Виправлення                                                                      |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| 1   | **§8 «індекси у фоні, без таймауту старту» нездійсненне як написано:** `bun:sqlite` синхронний, тож `CREATE INDEX` «після `listen`» у головному потоці все одно блокує event loop — `/health` (AC-35) зависає на час побудови.                                                                                                                       | питання AI → моя відповідь «Worker» (журнал, таблиця питань)           | `8b0d5a1`: `server/db/migration-worker.js`, `server/db/index.js:34`              |
-| 2   | **ADR 0011 містив варіант «Docker Hub», якого не було в spec.** DoD: у Considered Options — лише справді розглянуті варіанти; AI дописав альтернативу «для вигляду».                                                                                                                                                                                 | моє рев'ю ADR → «прибери»                                              | `b6bae69`                                                                        |
-| 3   | **§5 «`SQLITE_BUSY` → `503` без ретраїв» суперечив §8 «індекси у фоні»:** поки Worker будує індекс, запис з HTTP падав `503` одразу — AC-25 у CI на PR #12 упав (`PATCH` → `503`). Вихід AI був «за spec», хибним був вхід. Додатково: самого `busy_timeout` замало — `BEGIN DEFERRED` у Bun при «читання → запис» дає `SQLITE_BUSY` без очікування. | питання AI → моя відповідь «busy_timeout на HTTP»; spec §5 + **AC-39** | `9617371`: `server/db/index.js`, `repositories/sqlite/index.js` (`.immediate()`) |
+## 2. Топ-3 розбіжності (spec ↔ вихід AI)
 
-**3. Ключове рішення:** staging — VM + pull-агент (systemd-таймер) + blue-green на Caddy, а не Fly.io/Render: обом слотам потрібен той самий файл SQLite на одному томі, а раннер не має знати адреси сервера (AC-38) — образ VM забирає сама (`adr/0012-staging-choice.md`). Міграції — власний runner, бо три режими з різним часом запуску не лягають на dbmate (`adr/0013-migrations-choice.md`). Наслідок: schema-міграції мусять бути expand/contract — blue і green працюють на одній БД.
+| #   | Що було не так (проти якого пункту spec)                                                                                                                                                                                                                                                                                                                                              | Мій слід                                                                                     | Виправлення                                                                       |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| 1   | **§8 «індекси у фоні, без таймауту старту» нездійсненне буквально:** `bun:sqlite` працює синхронно, тому `CREATE INDEX` «після `listen`» у головному потоці все одно блокує event loop, і `/health` (`AC-35`) підвисає на час побудови індексу.                                                                                                                                       | Запитання AI → моя відповідь «Worker» (журнал та таблиця питань).                            | `8b0d5a1`: `server/db/migration-worker.js`, `server/db/index.js:34`.              |
+| 2   | **ADR 0011 містив варіант «Docker Hub», якого не було в spec.** За DoD у _Considered Options_ мають бути лише реально розглянуті варіанти; AI додав зайву альтернативу «для вигляду».                                                                                                                                                                                                 |
+| 3   | **§5 «`SQLITE_BUSY` → `503` без ретраїв» суперечив §8 «індекси у фоні»:** поки Worker будує індекс, HTTP-запис на запис падав у `503` одразу — `AC-25` у CI на PR #12 упав (`PATCH` → `503`). Вихід AI був «за spec», хибним був вхід. Додатково: самого `busy_timeout` недостатньо, бо `BEGIN DEFERRED` у Bun за сценарію «читання → запис» одразу дає `SQLITE_BUSY` без очікування. | Запитання AI → моя відповідь «busy_timeout на HTTP»; оновлено `spec §5` та додано **AC-39**. | `9617371`: `server/db/index.js`, `repositories/sqlite/index.js` (`.immediate()`). |
 
-**4. Перевірка:**
+## 3. Ключові архітектурні рішення та їх наслідки
 
-- `make ci BASE=origin/main` → код 0 (C1–C14, 132 тести); `make mutation` → 90.71 %, `states.js` 100 % (AC-27 не просів).
-- AC-30/AC-31: зламані PR [#5](https://github.com/inesssik/deadlinemanager/pull/5) формат (C1), [#6](https://github.com/inesssik/deadlinemanager/pull/6) лінт (C2), [#7](https://github.com/inesssik/deadlinemanager/pull/7) тест (C4), [#8](https://github.com/inesssik/deadlinemanager/pull/8) образ (C13), [#9](https://github.com/inesssik/deadlinemanager/pull/9) коміт (C12) — job `ci` червоний, merge `BLOCKED`; прямий push у `main` → `push declined due to repository rule violations` (ruleset як код: `.github/rulesets/main.json`).
-- AC-32: C12 спіймав і коміти самого AI (`subject-case`, `header-max-length`) — виправлено до push (`ai/prompts-log.md`, «Знахідки AI»).
-- AC-33: мердж PR #11 → `GET http://148.222.185.154/version` → `a6332b6d9ae64c9a97f011b6fb3d5cee3e6faf99` через **52 с**; CD: [прогін 48280757837](https://github.com/inesssik/deadlinemanager/actions/runs/48280757837).
-- AC-37: під час перемикання `green → blue` `deploy/probe.sh` — 297 × `2xx`, 0 не-2xx; лог агента: `journalctl -u deadlinehub-bluegreen`. Відмову нового слота (трафік лишається на старому) перевірено локальною симуляцією з registry.
-- AC-34…AC-36, AC-39: `make ac ID=AC-34` (та 35, 36, 39) — `tests/integration/migrations.test.js`; AC-38: `make workflow-check`.
+- **Staging на VM із pull-агентом (`systemd`-таймер) і blue-green на Caddy** замість Fly.io / Render (`adr/0012-staging-choice.md`):
+  - Обох слотах (`blue` і `green`) потрібний доступ до того самого файлу SQLite на спільному томі.
+  - CI/CD-раннер не повинен знати адресу або SSH-доступ до сервера (`AC-38`) — VM сама забирає образ із реєстру.
+- **Власний runner для міграцій** замість `dbmate` (`adr/0013-migrations-choice.md`):
+  - Три типи міграцій (`schema`, `data`, `indexes`) мають різну семантику та час виконання, що не лягає на стандартний цикл `dbmate`.
+- **Наслідок для схеми БД:** schema-міграції мають бути **expand/contract**, оскільки під час blue-green перемикання обидва слоти одночасно працюють з однією БД.
+
+## 4. Перевірка та докази
+
+- **Локальний CI і мутаційне тестування:**
+  - `make ci BASE=origin/main` → exit code `0` (`C1–C14`, 132 тести).
+  - `make mutation` → `90.71 %`, `states.js` — `100 %` (`AC-27` не просів).
+- **Ruleset і зламані PR (`AC-30`, `AC-31`):**
+  - Правила гілки зафіксовано як код у `.github/rulesets/main.json`.
+  - Прямий `push` у `main` відхиляється сервером (`push declined due to repository rule violations`).
+  - Зламані PR: [#5](https://github.com/inesssik/deadlinemanager/pull/5) формат (`C1`), [#6](https://github.com/inesssik/deadlinemanager/pull/6) лінт (`C2`), [#7](https://github.com/inesssik/deadlinemanager/pull/7) тест (`C4`), [#8](https://github.com/inesssik/deadlinemanager/pull/8) образ (`C13`), [#9](https://github.com/inesssik/deadlinemanager/pull/9) коміт (`C12`) — job `ci` червоний, merge заблоковано (`BLOCKED`).
+- **Перевірка комітів самого AI (`AC-32`):**
+  - Перевірка `C12` виявила помилки у комітах, згенерованих AI (`subject-case`, `header-max-length`); виправлено до `push` (`ai/prompts-log.md`, «Знахідки AI»).
+- **CD та розгортання на VM (`AC-33`):**
+  - Після merge PR #11: `GET http://148.222.185.154/version` повернув `a6332b6d9ae64c9a97f011b6fb3d5cee3e6faf99` за **52 с**; прогін CD: [48280757837](https://github.com/inesssik/deadlinemanager/actions/runs/48280757837).
+- **Zero-downtime перемикання та відмова нового слота (`AC-37`):**
+  - Під час перемикання `green → blue` через `deploy/probe.sh`: `297 × 2xx`, `0` не-`2xx`; логи агента в `journalctl -u deadlinehub-bluegreen`.
+  - Сценарій, коли новий слот не проходить перевірку і трафік залишається на старому, перевірено локальною симуляцією з registry.
+- **Міграції та безпека раннера (`AC-34…AC-36`, `AC-38`, `AC-39`):**
+  - `make ac ID=AC-34` (а також `35`, `36`, `39`) — перевіряються в `tests/integration/migrations.test.js`.
+  - `make workflow-check` — перевірка `AC-38`.

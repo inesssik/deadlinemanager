@@ -9,29 +9,28 @@
 
 ## 2. Модулі та взаємодія
 
-| Модуль                | Відповідальність                                                                                                                    | Може залежати від                                      |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `server/domain`       | `Task`, стани, валідація (JSON Schema в `domain/schemas.js` + правила в коді), доменні помилки (`domain/errors.js`)                 | —                                                      |
-| `server/services`     | `TaskService`: команди, стратегії, події; порти сховища; бізнес-логи                                                                | `domain`, `context`                                    |
-| `server/repositories` | **лише тут SQL і транзакції**; помилки драйвера → `SourceUnavailableError`; лог кожного SQL. `memory/` — in-memory реалізації       | `domain`, `db`, `context`                              |
-| `server/context.js`   | `AsyncLocalStorage`: `{ requestId, userId, log }`, `getContext()`, проксі `log` (ADR 0010)                                          | —                                                      |
-| `server/db`           | підключення `bun:sqlite`, міграції `migrations/{schema,data,indexes}/` і їх runner, `seed.sql` (§8)                                 | —                                                      |
-| `server/routes`       | HTTP: запит, заголовки, JSON Schema (Ajv), виклик сервісу; без `try/catch`                                                          | `services`, `domain` (лише `errors.js` і `schemas.js`) |
-| `server/main.js`      | composition root: БД і репозиторії → конструктор `TaskService`; стратегії, підписники; хуки `onRequest`/`onSend`; `setErrorHandler` | усі                                                    |
-| `packages/<name>`     | бібліотека, винесена із `server/` за даними профілю (§9); TypeScript, ресурси — лише через DI                                       | —                                                      |
-| `tests`               | `unit/`, `integration/`, `e2e/` на `bun:test` (§7)                                                                                  | усі                                                    |
+| Модуль                | Відповідальність                                                                                                                                                                                                                                                 | Може залежати від                                      |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `server/domain`       | `Task`, стани, валідація (JSON Schema в `domain/schemas.js` + правила в коді), доменні помилки (`domain/errors.js`)                                                                                                                                              | —                                                      |
+| `server/services`     | `TaskService`: команди, стратегії, події; порти сховища; бізнес-логи                                                                                                                                                                                             | `domain`, `context`                                    |
+| `server/context.js`   | `AsyncLocalStorage`: `{ requestId, userId, log }`, `getContext()`, проксі `log` (ADR 0010)                                                                                                                                                                       | —                                                      |
+| `server/db`           | підключення `bun:sqlite`, міграції `migrations/{schema,data,indexes}/` і їх runner, `seed.sql` (§8)                                                                                                                                                              | —                                                      |
+| `server/routes`       | HTTP: запит, заголовки, JSON Schema (Ajv), виклик сервісу; без `try/catch`                                                                                                                                                                                       | `services`, `domain` (лише `errors.js` і `schemas.js`) |
+| `server/main.js`      | composition root: БД і репозиторії → конструктор `TaskService`; стратегії, підписники; хуки `onRequest`/`onSend`; `setErrorHandler`                                                                                                                              | усі                                                    |
+| `packages/task-store` | бібліотека, винесена із `server/repositories` за даними профілю (§9, ADR 0016); **лише тут SQL запитів і транзакції**; збій джерела → `errors.sourceUnavailable`; лог кожного SQL; `createSqliteStore`, `createMemoryStore`. TypeScript, ресурси — лише через DI | —                                                      |
+| `tests`               | `unit/`, `integration/`, `e2e/` на `bun:test` (§7)                                                                                                                                                                                                               | усі                                                    |
 
-Заборонені залежності (C3): `domain` → `server/*`, `fastify`, `bun:sqlite`; `services` → `repositories`, `db`, `routes`, `fastify`, `bun:sqlite`; `routes` → `repositories`, `db`, `domain/*` крім `errors.js`, `schemas.js`; `bun:sqlite` — лише в `db` і `repositories`; `packages/*` → `server/*`, `fastify`, `bun:sqlite` (§9).
+Заборонені залежності (C3): `domain` → `server/*`, `fastify`, `bun:sqlite`; `services` → `packages/*`, `db`, `routes`, `fastify`, `bun:sqlite`; `routes` → `packages/*`, `db`, `domain/*` крім `errors.js`, `schemas.js`; `bun:sqlite` — лише в `db`; `packages/*` → `server/*`, `fastify`, `bun:sqlite` (§9); у `server/` бібліотеку імпортує лише `main.js`.
 
 **Залежності й логер (ADR 0010):** ресурси передаються один раз через конструктор. Хук `onRequest` кладе в ALS `requestId` (з `X-Request-Id` або `randomUUID()`), `userId` і `request.log.child({ userId })`. Будь-який шар логує через `log` з `context.js`, тому кожен рядок містить `requestId`. Ручного протягування ID немає.
 
-| Патерн         | Де                                    | Контракт                                                                                                                                                                             |
-| -------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **State**      | `domain/states.js`                    | `TodoState`, `InProgressState`, `DoneState` з `canTransitionTo(status)`; заборонений перехід → `InvalidTransitionError`.                                                             |
-| **Strategy**   | `services/strategies/`                | `{ apply(tasks, { now }) → tasks }`: `StatusFilter`, `CourseFilter`, `OverdueOnly`, `ByDueDate`; реєстр «параметр → стратегія» з `main.js`.                                          |
-| **Command**    | `services/commands/`                  | `CreateTaskCommand`, `ChangeStatusCommand`: `execute({ repos, now }) → event`; `TaskService.run(command)` — у транзакції.                                                            |
-| **Observer**   | `services/events.js`                  | `subscribe(type, fn)`, `publish(event)`; `HistoryRecorder` — синхронно в тій самій транзакції.                                                                                       |
-| **Repository** | `services/ports.js` → `repositories/` | `TaskRepository { save, findById, list }`, `CourseRepository { findById }`, `HistoryRepository { append, listByTaskId }`, `IdempotencyRepository { find, save }`, `transaction(fn)`. |
+| Патерн         | Де                                          | Контракт                                                                                                                                                                             |
+| -------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **State**      | `domain/states.js`                          | `TodoState`, `InProgressState`, `DoneState` з `canTransitionTo(status)`; заборонений перехід → `InvalidTransitionError`.                                                             |
+| **Strategy**   | `services/strategies/`                      | `{ apply(tasks, { now }) → tasks }`: `StatusFilter`, `CourseFilter`, `OverdueOnly`, `ByDueDate`; реєстр «параметр → стратегія» з `main.js`.                                          |
+| **Command**    | `services/commands/`                        | `CreateTaskCommand`, `ChangeStatusCommand`: `execute({ repos, now }) → event`; `TaskService.run(command)` — у транзакції.                                                            |
+| **Observer**   | `services/events.js`                        | `subscribe(type, fn)`, `publish(event)`; `HistoryRecorder` — синхронно в тій самій транзакції.                                                                                       |
+| **Repository** | `services/ports.js` → `packages/task-store` | `TaskRepository { save, findById, list }`, `CourseRepository { findById }`, `HistoryRepository { append, listByTaskId }`, `IdempotencyRepository { find, save }`, `transaction(fn)`. |
 
 ## 3. API
 
@@ -73,7 +72,7 @@ erDiagram
 
 `PRAGMA foreign_keys = ON`, `journal_mode = WAL`.
 
-**Запити (лише в `repositories/`):**
+**Запити (лише в `packages/task-store`):**
 
 - `TaskRepository.list` / `findById` — `SELECT t.*, c.name AS course_name FROM tasks t LEFT JOIN courses c ON c.id = t.course_id [WHERE t.id = ?]`, один запит. Фільтри й сортування — стратегіями в пам'яті.
 - `TaskRepository.save` — `INSERT INTO tasks …` / `UPDATE tasks SET status = ?, updated_at = ? WHERE id = ?`.
@@ -108,7 +107,7 @@ erDiagram
 | БД закрита, `SQLITE_BUSY`/`LOCKED` після очікування блокування `busy_timeout` 2 с (очікування в SQLite, не повтор запиту), I/O (без ретраїв) | `503 SOURCE_UNAVAILABLE`                      | транзакцію відкочено |
 | Інше                                                                                                                                         | `500 INTERNAL`                                | транзакцію відкочено |
 
-**Етапи:** (1) прототип — S1–S4 через HTTP API на `repositories/memory/`, окремий коміт; (2) інтеграція БД — `main.js` підключає SQLite-репозиторії, роути й сервіс без змін.
+**Етапи:** (1) прототип — S1–S4 через HTTP API на in-memory сховищі, окремий коміт; (2) інтеграція БД — `main.js` підключає SQLite-репозиторії, роути й сервіс без змін.
 
 ## 6. Критерії прийняття
 
@@ -138,7 +137,7 @@ erDiagram
 | AC-20 |    2     | `X-User-Id` потрапляє в `task_history.changed_by` і в лог; без заголовка — `anonymous`.                                                                                                                                            | `make ac ID=AC-20`    |
 | AC-21 |    2     | Збій БД (закрите підключення / `SQLITE_BUSY`) → `503 SOURCE_UNAVAILABLE`; непередбачена помилка → `500 INTERNAL` без стека в тілі; обидва з `requestId`.                                                                           | `make ac ID=AC-21`    |
 | AC-22 |    2     | `GET /tasks` виконує рівно один SQL-запит незалежно від кількості задач; `courseName` заповнено.                                                                                                                                   | `make ac ID=AC-22`    |
-| AC-23 |    2     | У `server/routes` немає `try/catch` (ESLint `no-restricted-syntax`) і доступу до SQL (routes не імпортують `db`/`repositories`/`bun:sqlite`, C3).                                                                                  | `make check`          |
+| AC-23 |    2     | У `server/routes` немає `try/catch` (ESLint `no-restricted-syntax`) і доступу до SQL (routes не імпортують `db`/`packages/*`/`bun:sqlite`, C3).                                                                                    | `make check`          |
 | AC-24 |    3     | `stateOf` × `canTransitionTo` перевірено для всіх пар `{todo, in_progress, done} × {todo, in_progress, done, невідомий}`; `stateOf('x')` → `undefined`.                                                                            | `make ac ID=AC-24`    |
 | AC-25 |    3     | E2E: сервер як окремий процес на тимчасовій БД; `POST` → `GET /tasks` → `PATCH` → `GET …/history` через HTTP; після тесту процес зупинено, файл БД видалено.                                                                       | `make ac ID=AC-25`    |
 | AC-26 |    3     | `make test` на чистому клоні (після `bun install`) запускає unit, інтеграційні й E2E без ручних кроків і завершується з кодом 0.                                                                                                   | `make test`           |

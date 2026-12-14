@@ -12,4 +12,5 @@
 | D6  | Немає вразливостей рівня high і вище в залежностях.                                      | `make audit` (C9)              |
 | D7  | Специфікація відповідає коду: зміни API чи схеми відображені в `standards/spec.md`.      | `make spec-check` (C10)        |
 | D8  | Роботу з ШІ задокументовано в `ai/prompts-log.md` (і в `ai/sessions/`).                  | `make log-check` (C11)         |
+| D10 | Типи бібліотек і їхній контракт перевірено компілятором.                                 | `make typecheck` (C15)         |
 | D9  | CI зелений на гілці PR.                                                                  | GitHub Actions: `make ci`      |

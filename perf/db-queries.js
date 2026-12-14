@@ -1,7 +1,7 @@
 // Виконується в контейнері (make db-analyze): план, рядки й час кожного SQL із §4 (AC-44).
 // Текст SQL не копіюється: його записує обгортка БД, поки працюють справжні репозиторії.
 import { migrateBackground, openDb } from '../server/db/index.js';
-import { createSqliteRepos } from '../server/repositories/sqlite/index.js';
+import { createSqliteRepos } from '../server/main.js';
 import { median } from './stats.js';
 
 const RUNS = 1000;

@@ -3,8 +3,8 @@ import { rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { prepareDb } from '../../server/db/index.js';
-import { buildApp } from '../../server/main.js';
-import { isSourceFailure } from '../../server/repositories/sqlite/index.js';
+import { buildApp, createSqliteRepos } from '../../server/main.js';
+import { SourceUnavailableError } from '../../server/domain/errors.js';
 import { requestHash } from '../../server/services/commands/create-task.js';
 import { FUTURE, NOW, setup, task } from '../helpers.js';
 
@@ -85,7 +85,20 @@ test('AC-22: GET /tasks — рівно один SQL-запит для N зада
   expect(sqlLines(res.headers['x-request-id']).map((l) => l.op)).toEqual(['tasks.list']);
 });
 
-test('isSourceFailure: лише збої джерела, не помилки запиту', () => {
+test('SourceUnavailableError: лише збої джерела, не помилки запиту', () => {
+  // Підставна БД кидає задану помилку; класифікує її бібліотека, клас задає main.js.
+  const isSourceFailure = (err) => {
+    const fail = () => {
+      throw err;
+    };
+    try {
+      createSqliteRepos({ query: fail }).tasks.list();
+    } catch (thrown) {
+      if (thrown instanceof SourceUnavailableError) return thrown.cause === err;
+      expect(thrown).toBe(err);
+    }
+    return false;
+  };
   expect(isSourceFailure({ code: 'SQLITE_BUSY' })).toBe(true);
   expect(isSourceFailure({ code: 'SQLITE_IOERR_WRITE' })).toBe(true);
   expect(isSourceFailure(new RangeError('Cannot use a closed database'))).toBe(true);

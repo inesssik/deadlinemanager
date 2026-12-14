@@ -21,7 +21,7 @@ REST API (JSON) для відстеження навчальних дедлай�
 | HTTP    | Fastify 5                                       |
 | БД      | SQLite через вбудований `bun:sqlite`            |
 | Тести   | `bun:test` + `app.inject()` (без запуску порту) |
-| Якість  | Prettier, ESLint, dependency-cruiser            |
+| Якість  | Prettier, ESLint, dependency-cruiser, `tsc`     |
 
 ## Швидкий старт
 
@@ -36,7 +36,7 @@ make run           # http://localhost:3000
 
 Заголовки запиту: `X-User-Id` (ініціатор, інакше `anonymous`), `X-Request-Id` (ID бізнес-процесу, інакше генерується; завжди повертається у відповіді), `Idempotency-Key` для `POST /tasks`.
 
-> Дані зберігаються в SQLite (`DB_PATH`). In-memory репозиторії (`server/repositories/memory`) лишилися для unit-тестів; API-тести проходять на обох сховищах.
+> Дані зберігаються в SQLite (`DB_PATH`). Увесь SQL — у бібліотеці `packages/task-store`; її in-memory сховище лишилося для unit-тестів; API-тести проходять на обох сховищах.
 
 ```bash
 curl -X POST localhost:3000/tasks -H 'Content-Type: application/json' \
@@ -58,6 +58,14 @@ curl localhost:3000/version   # {"version":"<sha>"}
 | `make check`      | швидкі перевірки (формат, лінт, межі модулів) |
 | `make ci`         | повний набір перевірок, як у CI               |
 
+Виміри (потрібен Docker; без `NAME` результат — `perf/results/latest.*`, у `.gitignore`):
+
+| Команда                    | Що робить                                                   |
+| -------------------------- | ----------------------------------------------------------- |
+| `make load [NAME=…]`       | 5 повторів навантаження k6, p50/p95/p99, CPU, RAM (≈ 7 хв)  |
+| `make profile [NAME=…]`    | CPU-профіль під тим самим навантаженням, частки за модулями |
+| `make db-analyze [NAME=…]` | плани, індекси, рядки й час SQL-запитів                     |
+
 Повний перелік перевірок — [standards/checklist.md](standards/checklist.md).
 
 ## Структура
@@ -67,13 +75,14 @@ ai/sessions/          журнали сесій з ШІ
 ai/prompts-log.md     журнал промптів
 server/domain/        Task, стани (State), валідація, доменні помилки
 server/services/      TaskService, команди (Command), стратегії (Strategy), події (Observer)
-server/repositories/  SQLite-реалізації портів сховища (Repository)
 server/routes/        HTTP-маршрути
-server/db/            підключення, schema.sql, seed
+server/db/            підключення, міграції, seed
 server/main.js        composition root
+packages/task-store/  бібліотека сховища (Repository): TypeScript, залежності через DI (ADR 0016, 0017)
+perf/                 навантаження k6, CPU-профіль, аналіз SQL; results/ — зведення (spec §9)
 standards/adr/        архітектурні рішення
 standards/            spec.md, definition-of-done.md, checklist.md
-tests/                unit/, integration/, e2e/ (spec §7)
+tests/                unit/, integration/, e2e/ (spec §7), types/ — типові тести контракту
 .githooks/            pre-commit, pre-push
 ```
 

@@ -5,7 +5,7 @@
 | ID  | Перевірка                                                                                      | Команда               | pre-commit | pre-push |   CI   |
 | --- | ---------------------------------------------------------------------------------------------- | --------------------- | :--------: | :------: | :----: |
 | C1  | Формат (Prettier через `bunx`)                                                                 | `make fmt-check`      |     ✓      |          |   ✓    |
-| C2  | Лінт (ESLint через `bunx`)                                                                     | `make lint`           |     ✓      |          |   ✓    |
+| C2  | Лінт (ESLint через `bunx`; для бібліотек — `typescript-eslint` strict, без `any`)              | `make lint`           |     ✓      |          |   ✓    |
 | C3  | Аудит меж модулів (dependency-cruiser через `bunx`, правила з spec §2)                         | `make boundaries`     |     ✓      |          |   ✓    |
 | C4  | Unit- і API-тести                                                                              | `make test`           |            |    ✓     |   ✓    |
 | C5  | Кожен AC зі spec із завдання ≤ `TASK` (`Makefile`) має тест `AC-N:`                            | `make ac-check`       |            |    ✓     |   ✓    |
@@ -18,8 +18,11 @@
 | C12 | Коміти PR — conventional commits (commitlint, `config-conventional`; AC-32)                    | `make commit-check`   |            |          | ✓ (PR) |
 | C13 | Образ збирається (`docker build`, `GIT_SHA` — build-arg)                                       | `make image`          |            |          |   ✓    |
 | C14 | Workflow-и без `ssh`/`scp` і без секретів, крім `GITHUB_TOKEN` (AC-38)                         | `make workflow-check` |            |          |   ✓    |
+| C15 | Типи бібліотек і контракту (`tsc --noEmit`; AC-48)                                             | `make typecheck`      |            |          |   ✓    |
 
-Групи: `make check` = C1–C3 (pre-commit), `make prepush` = C4, C5, C7 (pre-push), `make ci` = C1–C14 (job `ci` у `.github/workflows/ci.yml` — обов'язковий статус ruleset-у `main`, spec §8).
+Групи: `make check` = C1–C3 (pre-commit), `make prepush` = C4, C5, C7 (pre-push), `make ci` = C1–C15 (job `ci` у `.github/workflows/ci.yml` — обов'язковий статус ruleset-у `main`, spec §8).
+
+Виміри завдання 5 (`make load`, `make profile`, `make db-analyze`) у `make ci` не входять: раннер спільний, цифри нестабільні (spec §9).
 
 Ruleset `main` (AC-31) зберігається як код — `.github/rulesets/main.json`: зміни лише через PR, обов'язковий `ci` зі strict (гілка актуальна з `main`), без bypass, заборона force-push і видалення. Застосовує власник репозиторію (потрібен admin):
 

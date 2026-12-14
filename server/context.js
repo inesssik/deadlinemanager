@@ -1,5 +1,5 @@
 // Контекст запиту (ADR 0010): requestId, userId і прив'язаний до них логер.
-// Ініціалізує хук onRequest у main.js; читають services і repositories.
+// Ініціалізує хук onRequest у main.js; читають services; сховище отримує log через main.js.
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 export const als = new AsyncLocalStorage();

@@ -2,14 +2,14 @@
 SHELL := sh
 BASE ?=
 # Поточне завдання курсу: C5 вимагає тести лише для AC із колонкою «Завдання» ≤ TASK (spec §6).
-TASK ?= 4
+TASK ?= 5
 # C13: тег образу; CD передає GIT_SHA=${{ github.sha }} (spec §8).
 GIT_SHA ?= $(shell git rev-parse HEAD 2>/dev/null || echo unknown)
 IMAGE ?= deadlinehub
 NAME ?=
 
 .PHONY: run seed fmt fmt-check lint boundaries test ac ac-check coverage smoke mutation load profile \
-	db-analyze build audit spec-check log-check commit-check image workflow-check check prepush ci
+	db-analyze build audit spec-check log-check commit-check image workflow-check typecheck check prepush ci
 
 run:
 	bun server/main.js
@@ -26,8 +26,10 @@ fmt-check: # C1
 lint: # C2
 	bunx eslint --max-warnings=0 .
 
-boundaries: # C3, AC-15
-	bunx depcruise server tests perf --config .dependency-cruiser.cjs
+boundaries: # C3, AC-15, AC-47
+	bunx depcruise server tests perf packages --config .dependency-cruiser.cjs
+	@if grep -rnE 'process\.env|Bun\.env|import\.meta\.env' packages/*/src; then \
+	  echo "C3: бібліотека читає змінні середовища (AC-47)"; exit 1; fi
 
 test: # C4, AC-26: unit + integration + e2e (spec §7)
 	bun test
@@ -95,8 +97,12 @@ workflow-check: # C14, AC-38: без ssh/scp і без секретів, крі�
 	  echo "C14: секрет, крім GITHUB_TOKEN"; bad=1; fi; \
 	exit $$bad
 
+typecheck: # C15, AC-48: бібліотеки (без типів Bun і Node) і типові тести контракту
+	for p in packages/*/; do bunx tsc -p $$p || exit 1; done
+	bunx tsc -p .
+
 check: fmt-check lint boundaries # pre-commit
 
 prepush: test ac-check smoke # pre-push
 
-ci: check prepush coverage build audit spec-check log-check commit-check image workflow-check # C1–C14
+ci: check typecheck prepush coverage build audit spec-check log-check commit-check image workflow-check # C1–C15

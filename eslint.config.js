@@ -1,4 +1,5 @@
 import js from '@eslint/js';
+import tseslint from 'typescript-eslint';
 
 export default [
   { ignores: ['node_modules/', 'coverage/', 'data/', 'reports/', '.stryker-tmp/', 'perf/raw/'] },
@@ -22,6 +23,8 @@ export default [
       },
     },
   },
+  // Бібліотеки (spec §9): strict забороняє any (AC-48).
+  ...tseslint.configs.strict.map((config) => ({ ...config, files: ['**/*.ts'] })),
   {
     // AC-23: помилки ловить лише глобальний setErrorHandler (spec §5)
     files: ['server/routes/**/*.js'],

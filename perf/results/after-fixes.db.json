@@ -1,0 +1,172 @@
+{
+  "name": "after-fixes",
+  "measuredAt": "2026-12-15T17:26:21.205Z",
+  "environment": {
+    "cpu": "AMD Ryzen 7 7800X3D 8-Core Processor",
+    "docker": "29.1.3, Docker Desktop, 16 CPU",
+    "limits": {
+      "cpus": 1,
+      "memory": "512m"
+    },
+    "k6": "grafana/k6:2.4.0"
+  },
+  "version": "05b7fe0870f0e52d3792e7896fd2b35689398fe8",
+  "runs": 1000,
+  "queries": [
+    {
+      "op": "TaskRepository.list",
+      "sql": "SELECT t.id, t.title, t.course_id, c.name AS course_name, t.status,\n  t.due_at, t.created_at, t.updated_at\n  FROM tasks t LEFT JOIN courses c ON c.id = t.course_id",
+      "plan": [
+        "SCAN t",
+        "SEARCH c USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN"
+      ],
+      "returned": 200,
+      "read": 400,
+      "scanned": 200,
+      "medianMs": 0.21180200000002003
+    },
+    {
+      "op": "TaskRepository.findById",
+      "sql": "SELECT t.id, t.title, t.course_id, c.name AS course_name, t.status,\n  t.due_at, t.created_at, t.updated_at\n  FROM tasks t LEFT JOIN courses c ON c.id = t.course_id WHERE t.id = ?",
+      "plan": [
+        "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
+        "SEARCH c USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN"
+      ],
+      "returned": 1,
+      "read": 2,
+      "scanned": 0,
+      "medianMs": 0.001021999999977652
+    },
+    {
+      "op": "CourseRepository.findById",
+      "sql": "SELECT id, name FROM courses WHERE id = ?",
+      "plan": [
+        "SEARCH courses USING INTEGER PRIMARY KEY (rowid=?)"
+      ],
+      "returned": 1,
+      "read": 1,
+      "scanned": 0,
+      "medianMs": 0.0006710000000111904
+    },
+    {
+      "op": "HistoryRepository.listByTaskId",
+      "sql": "SELECT * FROM task_history WHERE task_id = ? ORDER BY changed_at, id",
+      "plan": [
+        "SEARCH task_history USING INDEX idx_task_history_task (task_id=?)"
+      ],
+      "returned": 3,
+      "read": 3,
+      "scanned": 0,
+      "medianMs": 0.0029860000000212494
+    },
+    {
+      "op": "IdempotencyRepository.find",
+      "sql": "SELECT key, request_hash, task_id FROM idempotency_keys WHERE key = ?",
+      "plan": [
+        "SEARCH idempotency_keys USING INDEX sqlite_autoindex_idempotency_keys_1 (key=?)"
+      ],
+      "returned": 0,
+      "read": 1,
+      "scanned": 0,
+      "medianMs": 0.00043999999996913175
+    },
+    {
+      "op": "TaskRepository.save (UPDATE)",
+      "sql": "UPDATE tasks SET status = ?, updated_at = ? WHERE id = ?",
+      "plan": [
+        "SEARCH tasks USING INTEGER PRIMARY KEY (rowid=?)"
+      ],
+      "returned": 0,
+      "read": 1,
+      "scanned": 0,
+      "medianMs": 0.003025000000008049
+    },
+    {
+      "op": "TaskRepository.save (INSERT)",
+      "sql": "INSERT INTO tasks (course_id, title, status, due_at, created_at, updated_at)\n                 VALUES (?, ?, ?, ?, ?, ?)",
+      "plan": [],
+      "returned": 0,
+      "read": 0,
+      "scanned": 0,
+      "medianMs": 0.0036170000000197433
+    },
+    {
+      "op": "HistoryRepository.append",
+      "sql": "INSERT INTO task_history (task_id, from_status, to_status, changed_by, changed_at)\n                 VALUES (?, ?, ?, ?, ?)",
+      "plan": [],
+      "returned": 0,
+      "read": 0,
+      "scanned": 0,
+      "medianMs": 0.0024549999999976535
+    },
+    {
+      "op": "IdempotencyRepository.save",
+      "sql": "INSERT INTO idempotency_keys (key, request_hash, task_id, created_at) VALUES (?, ?, ?, ?)",
+      "plan": [],
+      "returned": 0,
+      "read": 0,
+      "scanned": 0,
+      "medianMs": 0.0016639999999767952
+    }
+  ],
+  "filters": [
+    {
+      "query": "sort=dueAt",
+      "read": 200,
+      "client": 200,
+      "allMs": 0.11799500000000762
+    },
+    {
+      "query": "status=todo&sort=dueAt",
+      "read": 200,
+      "client": 100,
+      "allMs": 0.11118649999997388,
+      "whereMs": 0.06290250000000697,
+      "indexMs": 0.0653620000000501,
+      "index": "tasks (status)",
+      "indexUsed": true
+    },
+    {
+      "query": "courseId=1&sort=dueAt",
+      "read": 200,
+      "client": 40,
+      "allMs": 0.1157905000000028,
+      "whereMs": 0.025224000000036995,
+      "indexMs": 0.023095000000012078,
+      "index": "tasks (course_id)",
+      "indexUsed": true
+    },
+    {
+      "query": "overdue=true&sort=dueAt",
+      "read": 200,
+      "client": 35,
+      "allMs": 0.11422249999992573,
+      "whereMs": 0.03379549999999654,
+      "indexMs": 0.02409699999998338,
+      "index": "tasks (due_at)",
+      "indexUsed": true
+    },
+    {
+      "query": "status=in_progress&sort=dueAt",
+      "read": 200,
+      "client": 40,
+      "allMs": 0.11272449999989931,
+      "whereMs": 0.027973999999971966,
+      "indexMs": 0.027033000000074026,
+      "index": "tasks (status)",
+      "indexUsed": true
+    },
+    {
+      "query": "status=todo&courseId=1&sort=dueAt",
+      "read": 200,
+      "client": 20,
+      "allMs": 0.11386700000014116,
+      "whereMs": 0.01801049999994575,
+      "indexMs": 0.012363999999934094,
+      "index": "tasks (status, course_id)",
+      "indexUsed": true
+    }
+  ],
+  "indexGainMs": 0.05,
+  "transactionMs": 4.705751999999848
+}

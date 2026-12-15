@@ -1,0 +1,1138 @@
+{
+  "name": "after-extraction",
+  "version": "05b7fe0870f0e52d3792e7896fd2b35689398fe8",
+  "measuredAt": "2026-12-15T16:51:24.672Z",
+  "environment": {
+    "cpu": "AMD Ryzen 7 7800X3D 8-Core Processor",
+    "docker": "29.1.3, Docker Desktop, 16 CPU",
+    "limits": {
+      "cpus": 1,
+      "memory": "512m"
+    },
+    "k6": "grafana/k6:2.4.0"
+  },
+  "load": {
+    "rates": [
+      50,
+      200,
+      400,
+      600,
+      800,
+      1000,
+      1200,
+      1600,
+      2000,
+      2400,
+      2800,
+      3200
+    ],
+    "measureS": 20,
+    "repeats": 3,
+    "vus": 100,
+    "growth": 2,
+    "droppedPct": 1,
+    "warmupS": 10
+  },
+  "limits": {
+    "disk": {
+      "threshold": 12.266,
+      "growthRate": 1200,
+      "saturationRate": 1200,
+      "peakRate": 1061.9
+    },
+    "tmpfs": {
+      "threshold": 1.822,
+      "growthRate": 2400,
+      "saturationRate": 2800,
+      "peakRate": 2794.1
+    }
+  },
+  "diskWait": [
+    {
+      "rate": 50,
+      "disk": 7.323,
+      "tmpfs": 0.738,
+      "waitMs": 6.585
+    },
+    {
+      "rate": 200,
+      "disk": 5.186,
+      "tmpfs": 0.601,
+      "waitMs": 4.585
+    },
+    {
+      "rate": 400,
+      "disk": 5.96,
+      "tmpfs": 0.553,
+      "waitMs": 5.407
+    },
+    {
+      "rate": 600,
+      "disk": 4.625,
+      "tmpfs": 0.52,
+      "waitMs": 4.105
+    },
+    {
+      "rate": 800,
+      "disk": 6.647,
+      "tmpfs": 0.51,
+      "waitMs": 6.137
+    },
+    {
+      "rate": 1000,
+      "disk": 10.192,
+      "tmpfs": 0.881,
+      "waitMs": 9.311
+    }
+  ],
+  "steps": {
+    "disk": [
+      {
+        "rate": 50,
+        "achievedRate": {
+          "median": 50.1,
+          "min": 50,
+          "max": 50.1
+        },
+        "dropped": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "droppedPct": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "p50": {
+          "median": 0.653,
+          "min": 0.625,
+          "max": 0.667
+        },
+        "p95": {
+          "median": 6.133,
+          "min": 6.079,
+          "max": 6.506
+        },
+        "p99": {
+          "median": 7.299,
+          "min": 6.36,
+          "max": 56.747
+        },
+        "listP95": {
+          "median": 1.035,
+          "min": 0.911,
+          "max": 1.059
+        },
+        "patchP95": {
+          "median": 7.323,
+          "min": 6.404,
+          "max": 7.457
+        },
+        "cpuPerRequestMs": {
+          "median": 1.229,
+          "min": 1.177,
+          "max": 1.241
+        },
+        "utilizationPct": {
+          "median": 6.2,
+          "min": 5.9,
+          "max": 6.2
+        },
+        "throttledMs": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        }
+      },
+      {
+        "rate": 200,
+        "achievedRate": {
+          "median": 200.1,
+          "min": 200.1,
+          "max": 200.1
+        },
+        "dropped": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "droppedPct": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "p50": {
+          "median": 0.582,
+          "min": 0.578,
+          "max": 0.591
+        },
+        "p95": {
+          "median": 4.058,
+          "min": 3.055,
+          "max": 4.304
+        },
+        "p99": {
+          "median": 5.135,
+          "min": 3.201,
+          "max": 5.278
+        },
+        "listP95": {
+          "median": 0.904,
+          "min": 0.866,
+          "max": 0.917
+        },
+        "patchP95": {
+          "median": 5.186,
+          "min": 3.223,
+          "max": 5.241
+        },
+        "cpuPerRequestMs": {
+          "median": 0.63,
+          "min": 0.627,
+          "max": 0.64
+        },
+        "utilizationPct": {
+          "median": 12.6,
+          "min": 12.5,
+          "max": 12.8
+        },
+        "throttledMs": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        }
+      },
+      {
+        "rate": 400,
+        "achievedRate": {
+          "median": 400,
+          "min": 400,
+          "max": 400.1
+        },
+        "dropped": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "droppedPct": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "p50": {
+          "median": 0.672,
+          "min": 0.619,
+          "max": 0.685
+        },
+        "p95": {
+          "median": 5.427,
+          "min": 2.867,
+          "max": 5.47
+        },
+        "p99": {
+          "median": 6.142,
+          "min": 4.384,
+          "max": 7.209
+        },
+        "listP95": {
+          "median": 3.704,
+          "min": 1.295,
+          "max": 3.81
+        },
+        "patchP95": {
+          "median": 5.96,
+          "min": 4.49,
+          "max": 6.896
+        },
+        "cpuPerRequestMs": {
+          "median": 0.567,
+          "min": 0.565,
+          "max": 0.575
+        },
+        "utilizationPct": {
+          "median": 22.7,
+          "min": 22.6,
+          "max": 23
+        },
+        "throttledMs": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        }
+      },
+      {
+        "rate": 600,
+        "achievedRate": {
+          "median": 600,
+          "min": 600,
+          "max": 600.1
+        },
+        "dropped": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "droppedPct": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "p50": {
+          "median": 0.636,
+          "min": 0.631,
+          "max": 0.676
+        },
+        "p95": {
+          "median": 2.82,
+          "min": 2.789,
+          "max": 4.417
+        },
+        "p99": {
+          "median": 5.506,
+          "min": 3.692,
+          "max": 6.332
+        },
+        "listP95": {
+          "median": 2.183,
+          "min": 2.138,
+          "max": 3.463
+        },
+        "patchP95": {
+          "median": 4.625,
+          "min": 3.036,
+          "max": 5.743
+        },
+        "cpuPerRequestMs": {
+          "median": 0.483,
+          "min": 0.483,
+          "max": 0.488
+        },
+        "utilizationPct": {
+          "median": 29,
+          "min": 29,
+          "max": 29.3
+        },
+        "throttledMs": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        }
+      },
+      {
+        "rate": 800,
+        "achievedRate": {
+          "median": 800,
+          "min": 800,
+          "max": 800.1
+        },
+        "dropped": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "droppedPct": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "p50": {
+          "median": 0.949,
+          "min": 0.711,
+          "max": 2.387
+        },
+        "p95": {
+          "median": 5.212,
+          "min": 2.869,
+          "max": 7.84
+        },
+        "p99": {
+          "median": 22.453,
+          "min": 9.445,
+          "max": 30.502
+        },
+        "listP95": {
+          "median": 4.558,
+          "min": 2.264,
+          "max": 7.371
+        },
+        "patchP95": {
+          "median": 6.647,
+          "min": 3.716,
+          "max": 9.689
+        },
+        "cpuPerRequestMs": {
+          "median": 0.449,
+          "min": 0.441,
+          "max": 0.453
+        },
+        "utilizationPct": {
+          "median": 35.9,
+          "min": 35.3,
+          "max": 36.3
+        },
+        "throttledMs": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        }
+      },
+      {
+        "rate": 1000,
+        "achievedRate": {
+          "median": 1000,
+          "min": 999.8,
+          "max": 1000
+        },
+        "dropped": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "droppedPct": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "p50": {
+          "median": 1.88,
+          "min": 1.234,
+          "max": 4.636
+        },
+        "p95": {
+          "median": 8.748,
+          "min": 3.399,
+          "max": 16.008
+        },
+        "p99": {
+          "median": 16.292,
+          "min": 6.019,
+          "max": 22.029
+        },
+        "listP95": {
+          "median": 8.447,
+          "min": 3.228,
+          "max": 15.581
+        },
+        "patchP95": {
+          "median": 10.192,
+          "min": 4.11,
+          "max": 17.622
+        },
+        "cpuPerRequestMs": {
+          "median": 0.412,
+          "min": 0.399,
+          "max": 0.427
+        },
+        "utilizationPct": {
+          "median": 41.2,
+          "min": 39.9,
+          "max": 42.7
+        },
+        "throttledMs": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        }
+      },
+      {
+        "rate": 1200,
+        "achievedRate": {
+          "median": 1061.9,
+          "min": 1045.5,
+          "max": 1167.8
+        },
+        "dropped": {
+          "median": 4096,
+          "min": 1641,
+          "max": 5442
+        },
+        "droppedPct": {
+          "median": 11.38,
+          "min": 4.56,
+          "max": 15.12
+        },
+        "p50": {
+          "median": 85.286,
+          "min": 2.102,
+          "max": 88.425
+        },
+        "p95": {
+          "median": 138.787,
+          "min": 92.879,
+          "max": 155.42
+        },
+        "p99": {
+          "median": 181.813,
+          "min": 129.603,
+          "max": 188.032
+        },
+        "listP95": {
+          "median": 137.783,
+          "min": 92.588,
+          "max": 155.457
+        },
+        "patchP95": {
+          "median": 142.062,
+          "min": 94.505,
+          "max": 155.068
+        },
+        "cpuPerRequestMs": {
+          "median": 0.38,
+          "min": 0.379,
+          "max": 0.405
+        },
+        "utilizationPct": {
+          "median": 40.2,
+          "min": 39.7,
+          "max": 47.2
+        },
+        "throttledMs": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        }
+      }
+    ],
+    "tmpfs": [
+      {
+        "rate": 50,
+        "achievedRate": {
+          "median": 50,
+          "min": 50,
+          "max": 50
+        },
+        "dropped": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "droppedPct": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "p50": {
+          "median": 0.587,
+          "min": 0.586,
+          "max": 0.601
+        },
+        "p95": {
+          "median": 0.911,
+          "min": 0.891,
+          "max": 0.914
+        },
+        "p99": {
+          "median": 1.123,
+          "min": 1.092,
+          "max": 1.153
+        },
+        "listP95": {
+          "median": 0.943,
+          "min": 0.926,
+          "max": 0.986
+        },
+        "patchP95": {
+          "median": 0.738,
+          "min": 0.656,
+          "max": 0.739
+        },
+        "cpuPerRequestMs": {
+          "median": 1.103,
+          "min": 1.101,
+          "max": 1.162
+        },
+        "utilizationPct": {
+          "median": 5.5,
+          "min": 5.5,
+          "max": 5.8
+        },
+        "throttledMs": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        }
+      },
+      {
+        "rate": 200,
+        "achievedRate": {
+          "median": 200.1,
+          "min": 200.1,
+          "max": 200.1
+        },
+        "dropped": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "droppedPct": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "p50": {
+          "median": 0.555,
+          "min": 0.555,
+          "max": 0.567
+        },
+        "p95": {
+          "median": 0.865,
+          "min": 0.864,
+          "max": 0.885
+        },
+        "p99": {
+          "median": 1.067,
+          "min": 1.066,
+          "max": 1.12
+        },
+        "listP95": {
+          "median": 0.91,
+          "min": 0.904,
+          "max": 0.924
+        },
+        "patchP95": {
+          "median": 0.601,
+          "min": 0.596,
+          "max": 0.621
+        },
+        "cpuPerRequestMs": {
+          "median": 0.644,
+          "min": 0.635,
+          "max": 0.65
+        },
+        "utilizationPct": {
+          "median": 12.9,
+          "min": 12.7,
+          "max": 13
+        },
+        "throttledMs": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        }
+      },
+      {
+        "rate": 400,
+        "achievedRate": {
+          "median": 400.1,
+          "min": 400.1,
+          "max": 400.1
+        },
+        "dropped": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "droppedPct": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "p50": {
+          "median": 0.547,
+          "min": 0.538,
+          "max": 0.552
+        },
+        "p95": {
+          "median": 0.837,
+          "min": 0.828,
+          "max": 0.843
+        },
+        "p99": {
+          "median": 1.058,
+          "min": 1.053,
+          "max": 1.058
+        },
+        "listP95": {
+          "median": 0.879,
+          "min": 0.874,
+          "max": 0.885
+        },
+        "patchP95": {
+          "median": 0.553,
+          "min": 0.544,
+          "max": 0.568
+        },
+        "cpuPerRequestMs": {
+          "median": 0.567,
+          "min": 0.563,
+          "max": 0.573
+        },
+        "utilizationPct": {
+          "median": 22.7,
+          "min": 22.5,
+          "max": 22.9
+        },
+        "throttledMs": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        }
+      },
+      {
+        "rate": 600,
+        "achievedRate": {
+          "median": 600,
+          "min": 600,
+          "max": 600.1
+        },
+        "dropped": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "droppedPct": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "p50": {
+          "median": 0.543,
+          "min": 0.543,
+          "max": 0.546
+        },
+        "p95": {
+          "median": 0.753,
+          "min": 0.74,
+          "max": 0.767
+        },
+        "p99": {
+          "median": 0.919,
+          "min": 0.905,
+          "max": 0.933
+        },
+        "listP95": {
+          "median": 0.784,
+          "min": 0.764,
+          "max": 0.799
+        },
+        "patchP95": {
+          "median": 0.52,
+          "min": 0.504,
+          "max": 0.563
+        },
+        "cpuPerRequestMs": {
+          "median": 0.487,
+          "min": 0.48,
+          "max": 0.491
+        },
+        "utilizationPct": {
+          "median": 29.2,
+          "min": 28.8,
+          "max": 29.4
+        },
+        "throttledMs": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        }
+      },
+      {
+        "rate": 800,
+        "achievedRate": {
+          "median": 800,
+          "min": 800,
+          "max": 800
+        },
+        "dropped": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "droppedPct": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "p50": {
+          "median": 0.532,
+          "min": 0.53,
+          "max": 0.532
+        },
+        "p95": {
+          "median": 0.736,
+          "min": 0.735,
+          "max": 0.743
+        },
+        "p99": {
+          "median": 0.923,
+          "min": 0.912,
+          "max": 0.942
+        },
+        "listP95": {
+          "median": 0.768,
+          "min": 0.766,
+          "max": 0.781
+        },
+        "patchP95": {
+          "median": 0.51,
+          "min": 0.507,
+          "max": 0.513
+        },
+        "cpuPerRequestMs": {
+          "median": 0.453,
+          "min": 0.453,
+          "max": 0.454
+        },
+        "utilizationPct": {
+          "median": 36.2,
+          "min": 36.2,
+          "max": 36.3
+        },
+        "throttledMs": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        }
+      },
+      {
+        "rate": 1000,
+        "achievedRate": {
+          "median": 1000,
+          "min": 1000,
+          "max": 1000.1
+        },
+        "dropped": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "droppedPct": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "p50": {
+          "median": 0.568,
+          "min": 0.565,
+          "max": 0.569
+        },
+        "p95": {
+          "median": 1.004,
+          "min": 0.997,
+          "max": 1.005
+        },
+        "p99": {
+          "median": 1.212,
+          "min": 1.203,
+          "max": 1.217
+        },
+        "listP95": {
+          "median": 1.044,
+          "min": 1.036,
+          "max": 1.046
+        },
+        "patchP95": {
+          "median": 0.881,
+          "min": 0.875,
+          "max": 0.884
+        },
+        "cpuPerRequestMs": {
+          "median": 0.431,
+          "min": 0.43,
+          "max": 0.432
+        },
+        "utilizationPct": {
+          "median": 43.1,
+          "min": 43,
+          "max": 43.2
+        },
+        "throttledMs": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        }
+      },
+      {
+        "rate": 1200,
+        "achievedRate": {
+          "median": 1200,
+          "min": 1200,
+          "max": 1200.1
+        },
+        "dropped": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "droppedPct": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "p50": {
+          "median": 0.594,
+          "min": 0.591,
+          "max": 0.596
+        },
+        "p95": {
+          "median": 1.054,
+          "min": 1.051,
+          "max": 1.063
+        },
+        "p99": {
+          "median": 1.254,
+          "min": 1.252,
+          "max": 1.259
+        },
+        "listP95": {
+          "median": 1.096,
+          "min": 1.09,
+          "max": 1.104
+        },
+        "patchP95": {
+          "median": 0.884,
+          "min": 0.883,
+          "max": 0.898
+        },
+        "cpuPerRequestMs": {
+          "median": 0.417,
+          "min": 0.413,
+          "max": 0.419
+        },
+        "utilizationPct": {
+          "median": 50,
+          "min": 49.6,
+          "max": 50.3
+        },
+        "throttledMs": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        }
+      },
+      {
+        "rate": 1600,
+        "achievedRate": {
+          "median": 1600,
+          "min": 1600,
+          "max": 1600.1
+        },
+        "dropped": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "droppedPct": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "p50": {
+          "median": 0.562,
+          "min": 0.562,
+          "max": 0.562
+        },
+        "p95": {
+          "median": 1.051,
+          "min": 1.048,
+          "max": 1.071
+        },
+        "p99": {
+          "median": 1.317,
+          "min": 1.314,
+          "max": 1.394
+        },
+        "listP95": {
+          "median": 1.098,
+          "min": 1.096,
+          "max": 1.112
+        },
+        "patchP95": {
+          "median": 0.876,
+          "min": 0.837,
+          "max": 0.908
+        },
+        "cpuPerRequestMs": {
+          "median": 0.401,
+          "min": 0.399,
+          "max": 0.402
+        },
+        "utilizationPct": {
+          "median": 64.1,
+          "min": 63.9,
+          "max": 64.4
+        },
+        "throttledMs": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        }
+      },
+      {
+        "rate": 2000,
+        "achievedRate": {
+          "median": 2000.2,
+          "min": 2000.2,
+          "max": 2000.2
+        },
+        "dropped": {
+          "median": 14,
+          "min": 14,
+          "max": 44
+        },
+        "droppedPct": {
+          "median": 0.02,
+          "min": 0.02,
+          "max": 0.07
+        },
+        "p50": {
+          "median": 0.538,
+          "min": 0.532,
+          "max": 0.54
+        },
+        "p95": {
+          "median": 1.044,
+          "min": 1.024,
+          "max": 1.07
+        },
+        "p99": {
+          "median": 1.635,
+          "min": 1.572,
+          "max": 1.647
+        },
+        "listP95": {
+          "median": 1.05,
+          "min": 1.029,
+          "max": 1.074
+        },
+        "patchP95": {
+          "median": 1.107,
+          "min": 1.069,
+          "max": 1.136
+        },
+        "cpuPerRequestMs": {
+          "median": 0.385,
+          "min": 0.385,
+          "max": 0.387
+        },
+        "utilizationPct": {
+          "median": 77.1,
+          "min": 77,
+          "max": 77.4
+        },
+        "throttledMs": {
+          "median": 15.9,
+          "min": 3.6,
+          "max": 29.2
+        }
+      },
+      {
+        "rate": 2400,
+        "achievedRate": {
+          "median": 2400.1,
+          "min": 2400.1,
+          "max": 2400.2
+        },
+        "dropped": {
+          "median": 202,
+          "min": 147,
+          "max": 238
+        },
+        "droppedPct": {
+          "median": 0.28,
+          "min": 0.2,
+          "max": 0.33
+        },
+        "p50": {
+          "median": 0.621,
+          "min": 0.62,
+          "max": 0.661
+        },
+        "p95": {
+          "median": 4.738,
+          "min": 2.773,
+          "max": 7.328
+        },
+        "p99": {
+          "median": 16.751,
+          "min": 15.428,
+          "max": 20.788
+        },
+        "listP95": {
+          "median": 4.855,
+          "min": 2.849,
+          "max": 7.425
+        },
+        "patchP95": {
+          "median": 4.51,
+          "min": 2.705,
+          "max": 7.151
+        },
+        "cpuPerRequestMs": {
+          "median": 0.371,
+          "min": 0.371,
+          "max": 0.375
+        },
+        "utilizationPct": {
+          "median": 89.2,
+          "min": 89.1,
+          "max": 90.1
+        },
+        "throttledMs": {
+          "median": 124.6,
+          "min": 87.6,
+          "max": 133.3
+        }
+      },
+      {
+        "rate": 2800,
+        "achievedRate": {
+          "median": 2794.1,
+          "min": 2793.9,
+          "max": 2795.1
+        },
+        "dropped": {
+          "median": 1769,
+          "min": 1543,
+          "max": 1902
+        },
+        "droppedPct": {
+          "median": 2.11,
+          "min": 1.84,
+          "max": 2.26
+        },
+        "p50": {
+          "median": 2.001,
+          "min": 1.26,
+          "max": 2.674
+        },
+        "p95": {
+          "median": 30.053,
+          "min": 22.785,
+          "max": 33.54
+        },
+        "p99": {
+          "median": 46.459,
+          "min": 41.217,
+          "max": 48.803
+        },
+        "listP95": {
+          "median": 30.087,
+          "min": 22.941,
+          "max": 33.572
+        },
+        "patchP95": {
+          "median": 29.955,
+          "min": 22.528,
+          "max": 33.541
+        },
+        "cpuPerRequestMs": {
+          "median": 0.351,
+          "min": 0.351,
+          "max": 0.351
+        },
+        "utilizationPct": {
+          "median": 98,
+          "min": 97.9,
+          "max": 98
+        },
+        "throttledMs": {
+          "median": 248.2,
+          "min": 225.4,
+          "max": 337.6
+        }
+      }
+    ]
+  }
+}

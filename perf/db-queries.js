@@ -1,7 +1,11 @@
 // Виконується в контейнері (make db-analyze): план, рядки й час кожного SQL із §4 (AC-44).
 // Текст SQL не копіюється: його записує обгортка БД, поки працюють справжні репозиторії.
+import { URLSearchParams } from 'node:url';
 import { migrateBackground, openDb } from '../server/db/index.js';
 import { createSqliteRepos } from '../server/main.js';
+import { defaultStrategies } from '../server/services/strategies/index.js';
+import { TaskService } from '../server/services/task-service.js';
+import { INDEX_GAIN_MS, LIST_QUERIES } from './scenario.js';
 import { median } from './stats.js';
 
 const RUNS = 1000;
@@ -96,6 +100,64 @@ function measure({ op, sql, method, params }) {
   };
 }
 
+// GET /tasks (AC-44): скільки рядків отримує клієнт після стратегій і що дав би індекс, якби
+// фільтр був у SQL. Індекс живе лише в транзакції, яку буде відкочено.
+const CONDITIONS = {
+  status: { sql: 't.status = ?', column: 'status' },
+  courseId: { sql: 't.course_id = ?', column: 'course_id' },
+  overdue: { sql: `t.status <> 'done' AND t.due_at < ?`, column: 'due_at', param: () => AT },
+};
+const parse = (query) => {
+  const { courseId, overdue, ...rest } = Object.fromEntries(new URLSearchParams(query));
+  return {
+    ...rest,
+    ...(courseId && { courseId: Number(courseId) }),
+    ...(overdue && { overdue: overdue === 'true' }),
+  };
+};
+
+function timeAll(conn, sql, params) {
+  const stmt = conn.prepare(sql);
+  const times = [];
+  let rows;
+  for (let i = 0; i < RUNS; i++) {
+    const started = performance.now();
+    rows = stmt.all(...params);
+    times.push(performance.now() - started);
+  }
+  stmt.finalize();
+  return { ms: median(times), rows: rows.length };
+}
+
+function measureFilter(conn, query) {
+  const service = new TaskService({
+    ...{ repos: createSqliteRepos(conn), strategies: defaultStrategies() },
+    now: () => new Date(AT),
+  });
+  const filter = parse(query);
+  const client = service.list(filter).length;
+  const { sql } = list.find((q) => q.op === 'TaskRepository.list');
+  const used = Object.entries(CONDITIONS).filter(([name]) => filter[name] !== undefined);
+  const all = timeAll(conn, sql, []);
+  if (!used.length) return { query, read: all.rows, client, allMs: all.ms };
+
+  const where = `${sql} WHERE ${used.map(([, c]) => c.sql).join(' AND ')}`;
+  const params = used.map(([name, c]) => c.param?.() ?? filter[name]);
+  const plain = timeAll(conn, where, params);
+  if (plain.rows !== client) throw new Error(`${query}: WHERE дає ${plain.rows}, API — ${client}`);
+  const index = `tasks (${used.map(([, c]) => c.column).join(', ')})`;
+  conn.run(`CREATE INDEX perf_candidate ON ${index}`);
+  const indexed = timeAll(conn, where, params);
+  const explain = conn.prepare(`EXPLAIN QUERY PLAN ${where}`);
+  const plan = explain.all(...params);
+  explain.finalize();
+  conn.run('DROP INDEX perf_candidate');
+  return {
+    ...{ query, read: all.rows, client, allMs: all.ms, whereMs: plain.ms, indexMs: indexed.ms },
+    ...{ index, indexUsed: plan.some((p) => p.detail.includes('perf_candidate')) },
+  };
+}
+
 // Спершу читання, потім записи; усе відкочується — вимір не змінює обсяг даних для читань.
 db.run('BEGIN');
 const list = [...queries.values()];
@@ -103,6 +165,13 @@ const reads = list.filter((q) => q.method !== 'run').map(measure);
 const writes = list.filter((q) => q.method === 'run').map(measure);
 db.run('ROLLBACK');
 db.close();
+
+// Окреме з'єднання: відкриті запити попереднього не дали б видалити індекс.
+const filterDb = openDb(process.env.DB_PATH);
+filterDb.run('BEGIN');
+const filters = LIST_QUERIES.map((query) => measureFilter(filterDb, query(1)));
+filterDb.run('ROLLBACK');
+filterDb.close();
 
 // transaction(fn): ціна BEGIN IMMEDIATE + COMMIT (fsync WAL) навколо одного INSERT.
 const txDb = openDb(process.env.DB_PATH);
@@ -122,6 +191,8 @@ console.log(
     version: process.env.GIT_SHA,
     runs: RUNS,
     queries: [...reads, ...writes],
+    filters,
+    indexGainMs: INDEX_GAIN_MS,
     transactionMs: median(commits),
   }),
 );

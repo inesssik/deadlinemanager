@@ -15,13 +15,14 @@ export const spread = (values) => ({
   max: round(Math.max(...values), 3),
 });
 
-// AC-41: причини, чому повтор недійсний; порожній масив — дійсний.
-export function invalidReasons(k6) {
+// AC-41: причини, чому повтор недійсний; порожній масив — дійсний. У make ramp пропущені
+// ітерації — шуканий результат (насичення), а не брак.
+export function invalidReasons(k6, { allowDropped = false } = {}) {
   const reasons = [];
   const non2xx = k6.m_non_2xx?.count ?? 0;
   const dropped = k6.dropped_iterations?.count ?? 0;
   if (non2xx > 0) reasons.push(`не-2xx відповідей: ${non2xx}`);
-  if (dropped > 0) reasons.push(`dropped_iterations: ${dropped}`);
+  if (dropped > 0 && !allowDropped) reasons.push(`dropped_iterations: ${dropped}`);
   for (const t of Object.keys(TYPES)) {
     if (!k6[`m_${t}`]?.count) reasons.push(`немає запитів типу ${t}`);
   }
@@ -45,7 +46,8 @@ export function counterAt(samples, field, at) {
   return a[field] + ((b[field] - a[field]) * (at - a.at)) / (b.at - a.at);
 }
 
-// AC-41, AC-42: латентність за типами, CPU-час на запит проти середньої латентності, RAM.
+// AC-41, AC-42: латентність за типами, CPU-час контейнера на запит, RAM. Очікування диска звідси
+// не вивести: у CPU-час входить фон контейнера. Його показує diskWait (make ramp).
 export function summarizeRepeat({ k6, samples }) {
   const { min: from, max: to } = k6.m_clock;
   const delta = (field) => counterAt(samples, field, to) - counterAt(samples, field, from);
@@ -58,7 +60,6 @@ export function summarizeRepeat({ k6, samples }) {
     types: Object.fromEntries(Object.keys(TYPES).map((t) => [t, latency(k6[`m_${t}`])])),
     cpu: {
       perRequestMs: round(cpuPerRequest, 3),
-      waitPerRequestMs: round(total.avg - cpuPerRequest, 3),
       utilizationPct: round((100 * cpuMs) / (to - from), 1),
       throttledMs: round(delta('throttledMs'), 1),
     },
@@ -89,11 +90,66 @@ export function summarize(repeats) {
   };
 }
 
-// AC-51: медіана p95 кожного типу не вища за максимум p95 базової лінії.
-export function compareP95(baseline, current) {
+// AC-51: межа — найгірший повтор старої версії в усіх її прогонах (базова лінія і control), тобто
+// разом із шумом між прогонами. p95 з малої кількості запитів — це 1–2 найповільніші, тому там p50.
+export const MIN_FOR_P95 = 200;
+export function compareLatency(oldRuns, current) {
   return Object.keys(TYPES).map((type) => {
-    const limit = baseline.types[type].p95.max;
-    const value = current.types[type].p95.median;
-    return { type, baseline: baseline.types[type].p95.median, limit, value, ok: value <= limit };
+    const counts = [...oldRuns, current].flatMap((run) =>
+      run.repeats.map((r) => r.types[type].count),
+    );
+    const metric = Math.min(...counts) >= MIN_FOR_P95 ? 'p95' : 'p50';
+    const old = oldRuns.map((run) => run.summary.types[type][metric]);
+    const limit = Math.max(...old.map((s) => s.max));
+    const value = current.summary.types[type][metric].median;
+    return { type, metric, old: old.map((s) => s.median), limit, value, ok: value <= limit };
   });
+}
+
+// AC-42: очікування диска — p95 PATCH на диску мінус на tmpfs за того самого темпу. Лише сходинки,
+// які витримали обидва: за насичення різницю визначає черга, а не диск.
+export function diskWait({ disk, tmpfs }, droppedPct) {
+  return disk.flatMap((d) => {
+    const t = tmpfs.find((s) => s.rate === d.rate);
+    if (!t || isSaturated(d, droppedPct) || isSaturated(t, droppedPct)) return [];
+    const [onDisk, onTmpfs] = [d.patchP95.median, t.patchP95.median];
+    return [{ rate: d.rate, disk: onDisk, tmpfs: onTmpfs, waitMs: round(onDisk - onTmpfs, 3) }];
+  });
+}
+
+// AC-52: одна сходинка темпу — медіани повторів. За насичення виконаний темп нижчий за заданий.
+export function summarizeStep(rate, raws, scheduled) {
+  const repeats = raws.map((raw) => {
+    const { min: from, max: to } = raw.k6.m_clock;
+    const r = summarizeRepeat(raw);
+    return {
+      achievedRate: round((1000 * r.total.count) / (to - from), 1),
+      dropped: raw.k6.dropped_iterations?.count ?? 0,
+      droppedPct: round((100 * (raw.k6.dropped_iterations?.count ?? 0)) / scheduled, 2),
+      p50: r.total.p50,
+      p95: r.total.p95,
+      p99: r.total.p99,
+      listP95: r.types.list.p95,
+      patchP95: r.types.patch.p95,
+      cpuPerRequestMs: r.cpu.perRequestMs,
+      utilizationPct: r.cpu.utilizationPct,
+      throttledMs: r.cpu.throttledMs,
+    };
+  });
+  const fields = Object.keys(repeats[0]);
+  return { rate, ...Object.fromEntries(fields.map((f) => [f, collect(repeats, (r) => r[f])])) };
+}
+
+// Насичення: медіана частки пропущених ітерацій (разом із розігрівом) вища за поріг.
+export const isSaturated = (step, droppedPct) => step.droppedPct.median > droppedPct;
+
+// AC-52: де p95 почав рости (growth × p95 першої сходинки) і де темп уже не витримано.
+export function findLimits(steps, { growth, droppedPct }) {
+  const threshold = round(growth * steps[0].p95.median, 3);
+  return {
+    threshold,
+    growthRate: steps.find((s) => s.p95.median > threshold)?.rate ?? null,
+    saturationRate: steps.find((s) => isSaturated(s, droppedPct))?.rate ?? null,
+    peakRate: Math.max(...steps.map((s) => s.achievedRate.median)),
+  };
 }

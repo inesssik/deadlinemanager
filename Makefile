@@ -8,7 +8,7 @@ GIT_SHA ?= $(shell git rev-parse HEAD 2>/dev/null || echo unknown)
 IMAGE ?= deadlinehub
 NAME ?=
 
-.PHONY: run seed fmt fmt-check lint boundaries test ac ac-check coverage smoke mutation load profile \
+.PHONY: run seed fmt fmt-check lint boundaries test ac ac-check coverage smoke mutation load ramp profile \
 	db-analyze build audit spec-check log-check commit-check image workflow-check typecheck check prepush ci
 
 run:
@@ -58,6 +58,9 @@ mutation: # AC-27, spec §7; звіт — reports/mutation/
 # Виміри (spec §9): потрібен Docker; NAME — ім'я файлів у perf/results/ (без нього — latest, у .gitignore).
 load: # AC-40…AC-42, AC-45, AC-51
 	bun perf/load.js $(NAME)
+
+ramp: # AC-42, AC-52: темп до насичення, БД на диску проти tmpfs
+	bun perf/ramp.js $(NAME)
 
 profile: # AC-43
 	bun perf/profile.js $(NAME)

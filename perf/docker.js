@@ -49,10 +49,16 @@ const limits = () => [
   ...['--memory', LIMITS.memory, '--memory-swap', LIMITS.memory],
 ];
 
-// Нова БД на томі Docker, наповнена сценарієм; мережа. Прибирається за будь-якого результату.
-export async function withStand(image, fn) {
+// Де лежить БД: том Docker чи tmpfs (RAM) — там fsync у COMMIT нічого не чекає (AC-52).
+// tmpfs зникає разом із контейнером, тому дані наповнює сам контейнер сервісу перед стартом.
+const dataMount = ({ volume, tmpfs }) =>
+  tmpfs ? ['--tmpfs', '/data:mode=1777'] : ['-v', `${volume}:/data`];
+const SEED_AND_START = ['sh', '-c', 'bun perf/seed.js && exec bun server/main.js'];
+
+// Нова БД, наповнена сценарієм; мережа. Прибирається за будь-якого результату.
+export async function withStand(image, fn, { tmpfs = false } = {}) {
   const name = `deadlinehub-perf-${process.pid}`;
-  const stand = { name, image, volume: name, network: name };
+  const stand = { name, image, volume: name, network: name, tmpfs };
   const containers = ['', '-sampler', '-k6', '-job'].map((suffix) => name + suffix);
   const cleanup = () => {
     run(['docker', 'rm', '-f', '-v', ...containers], { check: false });
@@ -68,7 +74,7 @@ export async function withStand(image, fn) {
   try {
     docker('network', 'create', name);
     docker('volume', 'create', name);
-    runJob(stand, 'perf/seed.js');
+    if (!tmpfs) runJob(stand, 'perf/seed.js');
     return await fn(stand);
   } finally {
     cleanup();
@@ -85,10 +91,12 @@ export function runJob({ name, image, volume }, script) {
   );
 }
 
-async function startService({ name, image, volume, network }, sha, cmd) {
+async function startService(stand, sha, cmd) {
+  const { name, image, network, tmpfs } = stand;
+  const command = tmpfs ? SEED_AND_START : cmd;
   docker(
     ...['run', '-d', '--name', name, '--network', network, ...limits()],
-    ...['-p', '127.0.0.1::3000', '-v', `${volume}:/data`, ...perfMount, image, ...cmd],
+    ...['-p', '127.0.0.1::3000', ...dataMount(stand), ...perfMount, image, ...command],
   );
   const base = `http://${docker('port', name, '3000').split('\n')[0]}`;
   const deadline = Date.now() + 30_000;
@@ -115,7 +123,8 @@ async function readSamples(stream, samples) {
 }
 
 // Один повтор: сервіс → семплер → k6. afterLoad(stand) — поки контейнер сервісу ще існує.
-export async function runRepeat(stand, sha, { cmd = [], afterLoad } = {}) {
+// load — змінні для k6.js (RATE, MEASURE_S, VUS); без них темп і тривалість make load.
+export async function runRepeat(stand, sha, { cmd = [], afterLoad, load: vars = {} } = {}) {
   const { name, image, network } = stand;
   const version = await startService(stand, sha, cmd);
   const load = cpuSets().load;
@@ -138,6 +147,7 @@ export async function runRepeat(stand, sha, { cmd = [], afterLoad } = {}) {
     [
       ...['docker', 'run', '--rm', '--name', `${name}-k6`, '--network', network],
       ...['--cpuset-cpus', load, '-v', `${PERF}:/perf:ro`, '-e', `BASE_URL=http://${name}:3000`],
+      ...Object.entries(vars).flatMap(([k, v]) => ['-e', `${k}=${v}`]),
       ...[K6_IMAGE, 'run', '--quiet', '--no-usage-report', '/perf/k6.js'],
     ],
     { stdout: 'pipe', stderr: 'pipe' },

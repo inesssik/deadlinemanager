@@ -4,7 +4,19 @@ export const RATE = 50; // запитів/с
 export const WARMUP_S = 10; // не враховується
 export const MEASURE_S = 60;
 export const REPEATS = 5;
-export const WARMUP_ITERATIONS = RATE * WARMUP_S;
+
+// Зростання темпу (spec §9, AC-52): сходинки до насичення, кожна — на новій БД.
+export const RAMP = {
+  rates: [50, 200, 400, 600, 800, 1000, 1200, 1600, 2000, 2400, 2800, 3200],
+  measureS: 20,
+  repeats: 3,
+  vus: 100, // стільки запитів у черзі терпимо; далі k6 рахує dropped_iterations
+  growth: 2, // p95 «почав рости»: понад удвічі вищий за p95 першої сходинки
+  droppedPct: 1, // насичення: пропущено понад 1 % ітерацій; менше — короткі сплески
+};
+
+// AC-44: індекс потрібен, якщо економить понад стільки проти WHERE без нього (≈ 5 % p95 GET /tasks).
+export const INDEX_GAIN_MS = 0.05;
 
 export const COURSES = 5;
 export const TASKS = 200;
@@ -86,7 +98,7 @@ const BLOCK = range(100).map(typeOf);
 const RANK = BLOCK.map((type, i) => BLOCK.slice(0, i).filter((t) => t === type).length);
 export const rankOf = (n) => Math.floor(n / 100) * TYPES[typeOf(n)].share + RANK[n % 100];
 
-const LIST_QUERIES = [
+export const LIST_QUERIES = [
   () => 'sort=dueAt',
   () => 'status=todo&sort=dueAt',
   (course) => `courseId=${course}&sort=dueAt`,
@@ -102,6 +114,8 @@ const IDS = buildTasks().reduce((acc, t) => {
   (acc[t.status] ??= []).push(t.id);
   return acc;
 }, {});
+
+const CREATED = (RATE * (WARMUP_S + MEASURE_S) * TYPES.create.share) / 100;
 
 export function requestOf(n) {
   const type = typeOf(n);
@@ -125,11 +139,18 @@ export function requestOf(n) {
       body: { status: round % 2 ? start : other },
     };
   }
+  // Нових задач не більше, ніж у make load (35): далі ключ повторюється і сервіс повертає ту саму
+  // задачу (AC-17). Інакше за високого темпу список ріс би, і темп змішався б з обсягом даних.
+  const created = k % CREATED;
   return {
     type,
     method: 'POST',
     path: '/tasks',
-    body: { title: `Нова задача ${k}`, dueAt: '2090-12-01T21:00:00.000Z', courseId: (k % 5) + 1 },
-    key: `perf-${k}`,
+    body: {
+      title: `Нова задача ${created}`,
+      dueAt: '2090-12-01T21:00:00.000Z',
+      courseId: (created % 5) + 1,
+    },
+    key: `perf-${created}`,
   };
 }

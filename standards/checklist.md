@@ -22,7 +22,7 @@
 
 Групи: `make check` = C1–C3 (pre-commit), `make prepush` = C4, C5, C7 (pre-push), `make ci` = C1–C15 (job `ci` у `.github/workflows/ci.yml` — обов'язковий статус ruleset-у `main`, spec §8).
 
-Виміри завдання 5 (`make load`, `make profile`, `make db-analyze`) у `make ci` не входять: раннер спільний, цифри нестабільні (spec §9).
+Виміри завдання 5 (`make load`, `make ramp`, `make profile`, `make db-analyze`) у `make ci` не входять: раннер спільний, цифри нестабільні (spec §9).
 
 Ruleset `main` (AC-31) зберігається як код — `.github/rulesets/main.json`: зміни лише через PR, обов'язковий `ci` зі strict (гілка актуальна з `main`), без bypass, заборона force-push і видалення. Застосовує власник репозиторію (потрібен admin):
 

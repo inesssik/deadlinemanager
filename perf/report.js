@@ -187,11 +187,11 @@ export function rampReport(result) {
   ]);
   const sections = [
     header(`Зростання темпу: ${result.name}`, result),
-    `Мікс і дані \`make load\` (200 задач), темп зростає сходинками; кожна — ${load.repeats} повтори на новій БД: розігрів ${load.warmupS} с, вимір ${load.measureS} с, до ${load.vus} одночасних запитів. Усі відповіді — \`2xx\`. p95 «почав рости» — понад ×${load.growth} від першої сходинки; насичення — пропущено понад ${load.droppedPct} % ітерацій (медіана).`,
+    `Мікс і дані \`make load\` (200 задач), темп зростає сходинками; кожна — ${load.repeats} повтори на новій БД: розігрів ${load.warmupS} с, вимір ${load.measureS} с, до ${load.vus} одночасних запитів. Усі відповіді — \`2xx\`. p95 «почав рости» — медіана p95 \`GET /tasks\` понад ×${load.growth} від першої сходинки; насичення — пропущено понад ${load.droppedPct} % ітерацій (медіана, разом із розігрівом).`,
     '## Межі',
     table(
       [
-        ...['БД', 'p95 почав рости', 'Насичення', 'Найвищий виконаний темп'],
+        ...['БД', 'p95 `GET /tasks` почав рости', 'Насичення', 'Найвищий виконаний темп'],
         ...['CPU на останній сходинці, %', 'Тротлінг, мс'],
       ],
       summary,
@@ -215,7 +215,7 @@ export function rampReport(result) {
         ],
         list.map((s) => [
           ...[s.rate, s.achievedRate.median, range(s.droppedPct), s.p50.median, range(s.p95)],
-          ...[s.p99.median, s.listP95.median, s.patchP95.median, s.utilizationPct.median],
+          ...[s.p99.median, range(s.listP95), s.patchP95.median, s.utilizationPct.median],
           s.cpuPerRequestMs.median,
         ]),
       ),

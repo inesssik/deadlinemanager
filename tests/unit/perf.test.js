@@ -199,10 +199,12 @@ test('AC-52: сходинка — виконаний темп за вікно в
   );
 });
 
-test('AC-52: p95 почав рости — понад growth від першої сходинки; не досягнуто → null', () => {
-  const step = (rate, p95, droppedPct) => ({
+test('AC-52: p95 GET /tasks почав рости — понад growth від першої сходинки; не досягнуто → null', () => {
+  // p95 усіх запитів росте вже на 100/с (повільний COMMIT) — на межу він не впливає.
+  const step = (rate, listP95, droppedPct) => ({
     rate,
-    p95: { median: p95 },
+    p95: { median: rate === 50 ? 1 : 100 },
+    listP95: { median: listP95 },
     droppedPct: { median: droppedPct },
     achievedRate: { median: rate * (1 - droppedPct / 100) },
   });

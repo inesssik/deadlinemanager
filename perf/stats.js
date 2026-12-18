@@ -143,12 +143,13 @@ export function summarizeStep(rate, raws, scheduled) {
 // Насичення: медіана частки пропущених ітерацій (разом із розігрівом) вища за поріг.
 export const isSaturated = (step, droppedPct) => step.droppedPct.median > droppedPct;
 
-// AC-52: де p95 почав рости (growth × p95 першої сходинки) і де темп уже не витримано.
+// AC-52: де p95 GET /tasks почав рости (понад growth × першої сходинки) і де темп уже не витримано.
+// Саме GET /tasks: p95 усіх запитів визначають записи, він коливається разом із COMMIT і без черги.
 export function findLimits(steps, { growth, droppedPct }) {
-  const threshold = round(growth * steps[0].p95.median, 3);
+  const threshold = round(growth * steps[0].listP95.median, 3);
   return {
     threshold,
-    growthRate: steps.find((s) => s.p95.median > threshold)?.rate ?? null,
+    growthRate: steps.find((s) => s.listP95.median > threshold)?.rate ?? null,
     saturationRate: steps.find((s) => isSaturated(s, droppedPct))?.rate ?? null,
     peakRate: Math.max(...steps.map((s) => s.achievedRate.median)),
   };

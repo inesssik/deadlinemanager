@@ -35,13 +35,13 @@
   },
   "limits": {
     "disk": {
-      "threshold": 12.266,
-      "growthRate": 1200,
+      "threshold": 2.07,
+      "growthRate": 400,
       "saturationRate": 1200,
       "peakRate": 1061.9
     },
     "tmpfs": {
-      "threshold": 1.822,
+      "threshold": 1.886,
       "growthRate": 2400,
       "saturationRate": 2800,
       "peakRate": 2794.1

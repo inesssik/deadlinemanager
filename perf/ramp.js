@@ -33,8 +33,8 @@ for (const rate of RAMP.rates) {
     const s = await measure(rate, storage);
     steps[storage].push(s);
     console.log(
-      `${storage} ${rate}/с: виконано ${s.achievedRate.median}/с, p95 ${s.p95.median} мс, ` +
-        `пропущено ${s.droppedPct.median} %, CPU ${s.utilizationPct.median} %, тротлінг ${s.throttledMs.median} мс`,
+      `${storage} ${rate}/с: виконано ${s.achievedRate.median}/с, p95 ${s.p95.median} мс ` +
+        `(GET /tasks ${s.listP95.median} мс), пропущено ${s.droppedPct.median} %, CPU ${s.utilizationPct.median} %, тротлінг ${s.throttledMs.median} мс`,
     );
   }
 }

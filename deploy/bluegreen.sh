@@ -57,7 +57,12 @@ until curl -fsS --max-time "$REQUEST_TIMEOUT" "http://127.0.0.1:$port/health" > 
 done
 
 echo "reverse_proxy $new:3000" > caddy/upstream.caddy
-compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+if ! compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile; then
+  # Файл визначає активний слот: без повернення наступний запуск перестворив би слот із трафіком.
+  echo "reverse_proxy $old:3000" > caddy/upstream.caddy
+  log "ВІДМОВА: caddy reload не вдався; трафік лишається на $old, повтор — на наступному запуску"
+  exit 1
+fi
 log "трафік переключено на $new"
 sleep "$DRAIN" # дати завершитися запитам, що ще йдуть на старий слот
 compose stop "$old"

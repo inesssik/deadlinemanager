@@ -2,7 +2,7 @@
 import { buildImage, environment, runRepeat, withStand } from './docker.js';
 import { loadReport, readResult, writeResult } from './report.js';
 import { MEASURE_S, RATE, REPEATS, WARMUP_S } from './scenario.js';
-import { compareP95, invalidReasons, summarize, summarizeRepeat } from './stats.js';
+import { compareLatency, invalidReasons, summarize, summarizeRepeat } from './stats.js';
 
 const name = process.argv[2] || 'latest';
 const { image, sha } = buildImage();
@@ -34,10 +34,19 @@ const result = {
   summary: summarize(repeats),
   repeats,
 };
-const baseline = name === 'baseline' ? null : await readResult('baseline.load.json');
+// baseline і control — прогони старої версії: вони задають межу, а не перевіряються нею.
+const isOld = ['baseline', 'control'].includes(name);
+const baseline = isOld ? null : await readResult('baseline.load.json');
+const control = isOld ? null : await readResult('control.load.json');
 // Латентність порівнюємо лише на тій самій машині: на іншій базова лінія нічого не означає.
 const comparable = baseline?.environment.cpu === env.cpu;
-const comparison = comparable ? compareP95(baseline.summary, result.summary) : null;
+if (comparable && (control?.version !== baseline.version || control.environment.cpu !== env.cpu)) {
+  console.error(
+    'AC-51: потрібен control.load.json — повторний прогін версії базової лінії тут само',
+  );
+  process.exit(1);
+}
+const comparison = comparable ? compareLatency([baseline, control], result) : null;
 await writeResult(`${name}.load.json`, JSON.stringify(result, null, 2));
 await writeResult(`${name}.load.md`, loadReport(result, comparison && { baseline, comparison }));
 
@@ -46,6 +55,8 @@ if (baseline && !comparable) {
 }
 const worse = comparison?.filter((c) => !c.ok) ?? [];
 for (const c of worse) {
-  console.error(`AC-51: ${c.type} — медіана p95 ${c.value} мс > максимуму базової ${c.limit} мс`);
+  console.error(
+    `AC-51: ${c.type} — медіана ${c.metric} ${c.value} мс > межі старої версії ${c.limit} мс`,
+  );
 }
 process.exit(worse.length ? 1 : 0);
